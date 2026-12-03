@@ -84,6 +84,11 @@
     .row.falta td:first-child { box-shadow: inset 3px 0 var(--red); }
     .tal { font-weight: 900; }
     .tal small { display: block; font-size: 0.62em; font-weight: 600; color: var(--text3); }
+    .tal.tcol { font-weight: 800; font-size: 0.9em; text-align: left; }
+    .tal.tcol img { width: 26px; height: 26px; border-radius: 6px; object-fit: cover; vertical-align: middle; margin-right: 6px; background: var(--input); }
+    .chips.talles { align-items: center; }
+    .chips.talles .lbl { font-size: 0.75em; font-weight: 800; color: var(--text3); margin-right: 2px; }
+    .chip.tchip { padding: 5px 11px; min-width: 38px; justify-content: center; }
     .p { font-weight: 900; color: var(--yellow); }
     .p.cero { color: var(--text3); font-weight: 600; }
     .e { color: #cbd5e1; }
@@ -241,7 +246,7 @@ let _filas = null, _ts = 0, _err = [], _data = null, _loading = null;
 const _ship = new Map(), _shipReq = new Set();
 const _ecom = {}, _ecomTs = {}, _ecomReq = new Set();
 const _real = {}, _enviando = new Set(), _vistas = new Set();
-let _art = null, _color = null, _open = null, _query = '', _verDesc = false, _verSin = false;
+let _art = null, _color = null, _talle = null, _open = null, _query = '', _verDesc = false, _verSin = false;
 
 // ── Catálogo (artículos, colores, talles, fotos y packs) ──
 async function fetchJSON(url, ms) {
@@ -530,10 +535,10 @@ function celdas(s) {
         dis: cargando || typeof e !== 'number' || env,
     };
 }
-function filaHTML(s) {
+function filaHTML(s, lbl) {   // lbl: en vez del talle (filtro por talle → muestra el color)
     const c = celdas(s), d = skuData[s];
     return `<tr class="row${_open === s ? ' open' : ''}${c.cls}" data-sku="${esc(s)}">
-        <td class="tal" data-ventas="1">${esc(d.talle || '—')}<small>${esc(s)}</small></td>${c.p}${c.e}${c.s}
+        <td class="tal${lbl ? ' tcol' : ''}" data-ventas="1">${lbl || esc(d.talle || '—')}<small>${esc(s)}</small></td>${c.p}${c.e}${c.s}
         <td><input class="real" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="next" data-sku="${esc(s)}" value="${esc(_real[s] ?? '')}" placeholder="—" ${c.dis ? 'disabled' : ''}></td></tr>`;
 }
 // Actualiza una fila sin redibujar todo (así no se cierra el teclado mientras escribís)
@@ -564,27 +569,42 @@ function renderDetalle() {
     const cargando = !_data;
     const porSku = _data ? _data.porSku : new Map();
     const skus = Object.keys(skuData).filter(s => skuData[s].nombre === _art && !packIndex[s]);
+    const colDe = s => skuData[s].color || '—', talDe = s => skuData[s].talle || '—';
+    // Talles del artículo (los chips de talle cuentan lo sin imprimir del color elegido, y viceversa)
+    const talles = new Map();
+    skus.forEach(s => { const t = talDe(s); if (!talles.has(t)) talles.set(t, 0); if (!_color || colDe(s) === _color) talles.set(t, talles.get(t) + pend(s)); });
+    if (_talle && !talles.has(_talle)) _talle = null;
     const colores = new Map();
-    skus.forEach(s => { const c = skuData[s].color || '—'; colores.set(c, (colores.get(c) || 0) + pend(s)); });
+    skus.forEach(s => { const c = colDe(s); if (!colores.has(c)) colores.set(c, 0); if (!_talle || talDe(s) === _talle) colores.set(c, colores.get(c) + pend(s)); });
     const colOrden = [...colores.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     if (_color && !colores.has(_color)) _color = null;
-    const totalArt = [...colores.values()].reduce((a, b) => a + b, 0);
-    // Todos = solo talles con ventas sin imprimir · un color = todos sus talles (para recontar)
-    const visibles = skus.filter(s => _color ? (skuData[s].color || '—') === _color : (!cargando && pend(s) > 0));
+    const totalArt = skus.reduce((a, s) => a + pend(s), 0);
+    const totColores = [...colores.values()].reduce((a, b) => a + b, 0);
+    // Sin filtro = solo talles con ventas sin imprimir · con color y/o talle = TODOS los que coinciden (para recontar)
+    const filtro = !!(_color || _talle);
+    const visibles = skus.filter(s => filtro ? ((!_color || colDe(s) === _color) && (!_talle || talDe(s) === _talle)) : (!cargando && pend(s) > 0));
     let filas = '', totP = 0, nV = 0;
-    colOrden.forEach(([color]) => {
-        const vs = visibles.filter(s => (skuData[s].color || '—') === color).sort((a, b) => talleOrder(skuData[a].talle) - talleOrder(skuData[b].talle));
+    const filaVentas = s => {
+        if (_open !== s) return '';
+        const ventas = (porSku.get(s) || {}).ventas || [];
+        return `<tr class="vrow"><td colspan="5">${ventas.length ? [...ventas].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).map(htmlVenta).join('') : '<div class="empty" style="padding:10px">Sin ventas sin imprimir de este talle.</div>'}</td></tr>`;
+    };
+    if (_talle && !_color) {
+        // Un talle en todos los colores: una fila por color (con su foto), un solo total
+        const vs = colOrden.map(([c]) => visibles.filter(s => colDe(s) === c)).flat();
+        vs.forEach(s => {
+            const ci = imgColor(skus, colDe(s));
+            filas += filaHTML(s, `${ci ? `<img src="${esc(ci)}" referrerpolicy="no-referrer" alt="">` : ''}${esc(colDe(s))}`) + filaVentas(s);
+            totP += pend(s);
+        });
+        nV = vs.length;
+        if (nV) filas += `<tr class="trow" data-skus="${esc(vs.join(','))}"><td>Total T.${esc(_talle)}</td><td>…</td><td>…</td><td class="s">…</td><td></td></tr>`;
+    } else colOrden.forEach(([color]) => {
+        const vs = visibles.filter(s => colDe(s) === color).sort((a, b) => talleOrder(skuData[a].talle) - talleOrder(skuData[b].talle));
         if (!vs.length) return;
         const ci = imgColor(skus, color);
         filas += `<tr class="crow"><td colspan="5">${ci ? `<img src="${esc(ci)}" referrerpolicy="no-referrer" alt="">` : ''}${esc(color)}</td></tr>`;
-        vs.forEach(s => {
-            filas += filaHTML(s);
-            if (_open === s) {
-                const ventas = (porSku.get(s) || {}).ventas || [];
-                filas += `<tr class="vrow"><td colspan="5">${ventas.length ? [...ventas].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).map(htmlVenta).join('') : '<div class="empty" style="padding:10px">Sin ventas sin imprimir de este talle.</div>'}</td></tr>`;
-            }
-            totP += pend(s);
-        });
+        vs.forEach(s => { filas += filaHTML(s) + filaVentas(s); totP += pend(s); });
         nV += vs.length;
         filas += `<tr class="trow" data-skus="${esc(vs.join(','))}"><td>Total ${esc(color)}</td><td>…</td><td>…</td><td class="s">…</td><td></td></tr>`;
     });
@@ -594,23 +614,27 @@ function renderDetalle() {
         const ci = imgColor(skus, c);
         return `<button class="chip${ci ? '' : ' sinimg'}${u || cargando ? '' : ' cero'}${_color === c ? ' on' : ''}" data-c="${esc(c)}">${ci ? `<img src="${esc(ci)}" referrerpolicy="no-referrer" alt="">` : ''}${esc(c)}<b>${cargando ? '…' : u}</b></button>`;
     };
+    const talOrden = [...talles.entries()].sort((a, b) => talleOrder(a[0]) - talleOrder(b[0]));
+    const tchip = ([t, u]) => `<button class="chip tchip${u || cargando ? '' : ' cero'}${_talle === t ? ' on' : ''}" data-t="${esc(t)}">${esc(t)}${u && !cargando ? `<b>${u}</b>` : ''}</button>`;
+    const filtroTxt = [_color, _talle ? 'T.' + _talle : ''].filter(Boolean).map(esc).join(' ');
     const a = artInfo(_art);
     det.innerHTML = `
         <div class="dhead">
             <button class="back" id="back">←</button>
             ${a && a.img ? `<img src="${esc(a.img)}" referrerpolicy="no-referrer" alt="">` : ''}
             <div><div class="dnom">${esc(_art)}</div>
-            <div class="dtot">${cargando ? '<span class="spinner"></span> Buscando ventas sin imprimir…' : `${_color ? esc(_color) + ': ' + totP + ' sin imprimir · ' : ''}${totalArt} sin imprimir en total`}</div></div>
+            <div class="dtot">${cargando ? '<span class="spinner"></span> Buscando ventas sin imprimir…' : `${filtro ? filtroTxt + ': ' + totP + ' sin imprimir · ' : ''}${totalArt} sin imprimir en total`}</div></div>
         </div>
         <div class="chips">
-            <button class="chip sinimg${_color ? '' : ' on'}" data-c="">Todos<b>${cargando ? '…' : totalArt}</b></button>
+            <button class="chip sinimg${_color ? '' : ' on'}" data-c="">Todos<b>${cargando ? '…' : totColores}</b></button>
             ${conVentas.map(chip).join('')}
             ${_verSin ? sinVentas.map(chip).join('') : ''}
             ${sinVentas.length ? `<button class="chip mas" data-mas="1">${_verSin ? '− ocultar sin ventas' : `+ ${sinVentas.length} ${cargando ? 'colores' : 'sin ventas'}`}</button>` : ''}
         </div>
-        ${nV ? `<table class="t"><thead><tr><th>Talle</th><th>Sin imp.</th><th>Ecom</th><th>Estante</th><th>Real</th></tr></thead><tbody>${filas}</tbody></table>
+        ${talOrden.length > 1 ? `<div class="chips talles"><span class="lbl">Talle</span>${talOrden.map(tchip).join('')}</div>` : ''}
+        ${nV ? `<table class="t"><thead><tr><th>${_talle && !_color ? 'Color' : 'Talle'}</th><th>Sin imp.</th><th>Ecom</th><th>Estante</th><th>Real</th></tr></thead><tbody>${filas}</tbody></table>
         <div class="legend"><b>Estante</b> = Ecom + sin imprimir (lo que tendría que haber). En <b>Real</b> poné lo que contaste: Ecom pasa a <i>real − sin imprimir</i> (si contaste menos que lo vendido, queda en 0 y te marca cuántas faltan). Se manda como <b>Ajuste manual</b>. Tocá el talle para ver sus ventas.</div>`
-        : `<div class="empty">${_color ? 'Este color no tiene talles en el catálogo.' : cargando ? '<span class="spinner"></span> Buscando ventas sin imprimir…<br>Ya podés elegir un color.' : 'Este artículo no tiene ventas sin imprimir.<br>Elegí un color para controlar su stock.'}</div>`}`;
+        : `<div class="empty">${_color && _talle ? 'Ese color no viene en ese talle.' : _color ? 'Este color no tiene talles en el catálogo.' : cargando ? '<span class="spinner"></span> Buscando ventas sin imprimir…<br>Ya podés elegir un color o un talle.' : 'Este artículo no tiene ventas sin imprimir.<br>Elegí un color o un talle para controlar su stock.'}</div>`}`;
     pintarTotales();
     cargarEcom(visibles);
 }
@@ -681,7 +705,7 @@ function enviar() {
 
 // ── Navegación (el botón Atrás del celular vuelve a la lista) ──
 function abrirArt(n) {
-    _art = n; _color = null; _open = null; _verSin = false;
+    _art = n; _color = null; _talle = null; _open = null; _verSin = false;
     history.pushState({ art: n }, '');
     render(); window.scrollTo(0, 0);
     actualizar(false);
@@ -710,6 +734,7 @@ $('det').addEventListener('click', e => {
     const chip = e.target.closest('.chip');
     if (chip) {
         if (chip.dataset.mas) { _verSin = !_verSin; render(); return; }
+        if (chip.dataset.t !== undefined) { _talle = _talle === chip.dataset.t ? null : chip.dataset.t; _open = null; render(); return; }
         _color = chip.dataset.c || null; _open = null; render(); return;
     }
     const v = e.target.closest('.venta');
