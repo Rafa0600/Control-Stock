@@ -115,6 +115,8 @@
     .tag.flex { background: rgba(250,204,21,0.15); color: #fde68a; }
     .tag.colecta { background: rgba(79,172,254,0.2); color: var(--primary); }
     .tag.otro { background: rgba(56,189,248,0.2); color: #7dd3fc; }
+    .tag.adel { background: #14532d; color: #bbf7d0; }
+    .venta.adel { opacity: .75; }
     .tag.cambio { background: rgba(46,125,50,0.18); color: #66bb6a; border: 1px solid rgba(46,125,50,0.5); }
     .tag.pack { background: rgba(245,158,11,0.12); color: #fbbf24; border: 1px dashed rgba(245,158,11,0.45); }
     .legend { font-size: 0.74em; color: var(--text2); margin: 12px 4px 0; line-height: 1.55; }
@@ -357,15 +359,22 @@ let _cambios = [], _cambiosUsados = new Set();
 async function cargarCambios() {
     try { const d = await fetch(`${WORKER}/ml-cambios-pre`, { cache: 'no-store' }).then(r => r.json()); _cambios = d.cambios || []; } catch (e) {}
 }
+// ⏳ ADELANTADAS ya preparadas (Tiradas, con etiquetita): el producto ya salió del estante →
+// NO cuentan como sin imprimir (como si estuvieran impresas). Se ven igual en la lista con su etiqueta.
+let _adel = new Map();
+async function cargarAdel() {
+    try { const d = await fetch(`${WORKER}/adelantadas?_ts=${Date.now()}`, { cache: 'no-store' }).then(r => r.json()); _adel = new Map(Object.entries((d && d.envios) || {})); } catch (e) {}
+}
 function agregar() {
     _cambiosUsados = new Set(); const aplicarDespues = [];
     const porSku = new Map(), desconocidos = []; let nVentas = 0;
-    const add = (sku, u, v) => { let e = porSku.get(sku); if (!e) { e = { u: 0, ventas: [] }; porSku.set(sku, e); } e.u += u; e.ventas.push({ ...v, u }); };
+    const add = (sku, u, v) => { let e = porSku.get(sku); if (!e) { e = { u: 0, ventas: [] }; porSku.set(sku, e); } if (!v.adel) e.u += u; e.ventas.push({ ...v, u }); };   // ⏳ adelantada: se lista, no suma
     (_filas || []).forEach(({ o, cuenta, proxy, sub }) => {
         const sid = o.shipping.id, s = _ship.get(sid) || null;
         if (s && esImpreso(s.substatus || null, s.status || null) !== false) return;
-        nVentas++;
-        const base = { vid: String(o.pack_id || o.id), cuenta, proxy, sid, nick: (o.buyer && o.buyer.nickname) || '', fecha: o.date_created || '',
+        const adel = _adel.get(String(sid)) || null;
+        if (!adel) nVentas++;
+        const base = { adel, vid: String(o.pack_id || o.id), cuenta, proxy, sid, nick: (o.buyer && o.buyer.nickname) || '', fecha: o.date_created || '',
             flex: s ? s.logistic_type === 'self_service' : null,
             otroDia: SUBST_OTRO_DIA.includes(s ? s.substatus : sub),
             fechaLimite: (s && s.shipping_option && s.shipping_option.buffering && s.shipping_option.buffering.date) || null };
@@ -387,7 +396,7 @@ function agregar() {
             if (c.cuenta !== cuenta || _cambiosUsados.has(c)) return;
             if (String(c.oid) !== String(o.id) && String(c.venta) !== String(o.id) && String(c.venta) !== base.vid) return;
             _cambiosUsados.add(c);
-            aplicarDespues.push([c, base]);
+            if (!base.adel) aplicarDespues.push([c, base]);   // adelantada: ya se armó con el cambio
         });
     });
     // se aplican al final: en un pack de varias órdenes lo que deja puede estar en otra orden
@@ -395,7 +404,7 @@ function agregar() {
             (c.items || []).forEach(it => {
                 const q = Number(it.q) || 1, de = String(it.de), a = String(it.a);
                 const e = porSku.get(de);
-                const v = e && e.ventas.find(x => x.vid === base.vid && x.u > 0);
+                const v = e && e.ventas.find(x => x.vid === base.vid && x.u > 0 && !x.adel);
                 if (v) {   // solo se descuenta de ESTA venta (nunca de otra)
                     const m = Math.min(q, v.u);
                     v.u -= m; e.u = Math.max(0, e.u - m);
@@ -416,7 +425,7 @@ function cargarVentas(force) {
     if (!_data) setStatus('<span class="spinner"></span> Buscando ventas sin imprimir en Mikra y Chaya…');
     _loading = (async () => {
         const cuentas = Object.entries(ML_PROXIES);
-        const [res] = await Promise.all([Promise.allSettled(cuentas.map(([c, p]) => cargarCuenta(c, p))), cargarCambios()]);
+        const [res] = await Promise.all([Promise.allSettled(cuentas.map(([c, p]) => cargarCuenta(c, p))), cargarCambios(), cargarAdel()]);
         const filas = [], errores = [];
         res.forEach((r, i) => { if (r.status === 'fulfilled') filas.push(...r.value); else errores.push(cuentas[i][0]); });
         _filas = filas; _ts = Date.now(); _err = errores;
@@ -671,7 +680,8 @@ function htmlVenta(v) {
     let lim = '';
     if (v.otroDia) { const d = v.fechaLimite ? new Date(v.fechaLimite) : null; lim = `<span class="tag otro">📅 Para el ${d && !isNaN(d) ? fmtDiaMes.format(d).replace(/\./g, '') : 'próximo día'}</span>`; }
     const pack = v.pack ? `<span class="tag pack">📦 pack ${esc(v.pack)}</span>` : '';
-    return `<a class="venta${_vistas.has(v.vid) ? ' vista' : ''}" href="${ML_VENTA_URL(v.vid)}" target="_blank" rel="noopener" data-vid="${esc(v.vid)}">
+    if (v.adel) lim = `<span class="tag adel" title="Ya se preparó antes (adelantada, con su etiquetita): no se cuenta como sin imprimir">⏳ Adelantada #${esc(v.adel.n)} · ya preparada (no cuenta)</span>`;
+    return `<a class="venta${_vistas.has(v.vid) ? ' vista' : ''}${v.adel ? ' adel' : ''}" href="${ML_VENTA_URL(v.vid)}" target="_blank" rel="noopener" data-vid="${esc(v.vid)}">
         <div class="v1"><b>#${esc(v.vid)}</b><span class="tag uds">${v.u} ud</span>${v.cambio ? '<span class="tag cambio">🔁 Cambio · lleva</span>' : ''}<span class="tag ${v.cuenta === 'Mikra' ? 'mikra' : 'chaya'}">${v.cuenta}</span>${tipo}${lim}${pack}</div>
         <div class="v2">${esc(v.nick)}${v.fecha ? ' · ' + fmtFecha(v.fecha) : ''}</div></a>`;
 }
