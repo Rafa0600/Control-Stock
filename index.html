@@ -334,24 +334,88 @@ function esImpreso(substatus, status) {   // true = ya no está pendiente · fal
     if (!substatus) return null;
     return !SUBST_PENDIENTE.includes(substatus);
 }
+// ML a veces no manda en la lista todas las ventas de un carrito (en el corte de cada página, o recién compradas).
+// Se le pregunta a cada carrito cuáles son sus ventas y se traen las que falten: si no, se contaban prendas de menos.
+const _packOk = new Map();   // carrito → cuántas ventas tenía la lista la última vez que estuvo completo
+let _incompletas = {}, _malas = {};
+async function leerML(proxy, path) {
+    for (let i = 0; ; i++) { try { return await fetchML(proxy, path); } catch (e) { if (i >= 2) throw e; await new Promise(r => setTimeout(r, 700 * (i + 1))); } }
+}
+const udsML = o => (o.order_items || []).reduce((t, i) => t + (Number(i.quantity) || 1), 0);
+// 1) Rápido, antes de mostrar: el envío dice cuántas unidades lleva; si las ventas leídas suman menos, falta alguna.
+async function controlarEnvios(cuenta, proxy, orders) {
+    const suma = new Map(), una = new Map();
+    orders.forEach(f => { const k = String(f.o.shipping.id); suma.set(k, (suma.get(k) || 0) + udsML(f.o)); una.set(k, f); });
+    const ids = [...suma.keys()], lotes = [], sosp = new Set(); let mal = 0;
+    for (let i = 0; i < ids.length; i += 40) lotes.push(ids.slice(i, i + 40));
+    await Promise.all(lotes.map(async l => {
+        try {
+            const a = await leerML(proxy, `/api/shipments?ids=${l.join(',')}&_ts=${Date.now()}`);
+            (Array.isArray(a) ? a : []).forEach(s => {
+                const k = s && String(s.id), f = una.get(k); if (!f || !f.o.pack_id || !Array.isArray(s.shipping_items)) return;
+                if (s.shipping_items.reduce((t, i) => t + (Number(i.quantity) || 0), 0) > suma.get(k)) sosp.add(String(f.o.pack_id));
+            });
+        } catch (e) {}   // no pasa nada: igual después se controla carrito por carrito
+    }));
+    if (sosp.size) mal = (await completarCarritos(cuenta, proxy, orders, sosp)).mal;
+    return mal;
+}
+// 2) Carrito por carrito (solo: null = todos). Agrega a orders las ventas que falten.
+async function completarCarritos(cuenta, proxy, orders, solo) {
+    const packs = new Map(); let mal = 0, k = 0, nuevas = 0;
+    orders.forEach(f => { if (f.o.pack_id && f.cuenta === cuenta) { const p = String(f.o.pack_id); if (!packs.has(p)) packs.set(p, []); packs.get(p).push(f); } });
+    const cola = [...packs].filter(([p, fs]) => (!solo || solo.has(p)) && _packOk.get(p) !== fs.length);
+    await Promise.all(Array.from({ length: Math.min(12, cola.length) }, async () => {
+        while (k < cola.length) {
+            const [p, fs] = cola[k++];
+            try {
+                const d = await leerML(proxy, '/api/packs/' + p); let n = fs.length;
+                if (!Array.isArray(d.orders)) throw new Error('carrito sin datos');
+                for (const { id } of d.orders) if (!orders.has(id)) {
+                    const o = await leerML(proxy, '/api/orders/' + id);
+                    const h = o && o.shipping && fs.find(f => String(f.o.shipping.id) === String(o.shipping.id));   // mismo paquete
+                    if (h && o.status !== 'cancelled') { orders.set(o.id, { o, cuenta, proxy, sub: h.sub }); n++; nuevas++; }
+                }
+                _packOk.set(p, n);
+            } catch (e) { mal++; }
+        }
+    }));
+    return { mal, nuevas };
+}
+// En segundo plano, con la lista ya en pantalla. Solo redibuja si de verdad faltaba algo.
+let _revisando = false;
+async function revisarCarritos() {
+    const filas = _filas; if (!filas || !filas.length) return;
+    const orders = new Map(filas.map(f => [f.o.id, f])); let nuevas = 0;
+    _revisando = true; pintarStatus();
+    await Promise.all(Object.entries(ML_PROXIES).map(async ([c, p]) => {
+        const x = await completarCarritos(c, p, orders, null);
+        nuevas += x.nuevas; if (_filas === filas) _incompletas[c] = (_malas[c] || 0) + x.mal;
+    }));
+    if (_filas !== filas) return;   // mientras tanto se actualizó: la revisión nueva manda
+    _revisando = false;
+    if (nuevas) { _filas = [...orders.values()]; _data = agregar(); render(); } else pintarStatus();
+}
 async function cargarCuenta(cuenta, proxy) {
     const { userId } = await getMLToken(proxy);
-    const orders = new Map(); let ok = 0;
+    const orders = new Map(); let ok = 0, malas = 0;
     await Promise.all(SI_SUBST.map(async sub => {
         const url = off => `/api/orders/search?seller=${userId}&shipping.substatus=${sub}&sort=date_desc&limit=50&offset=${off}&_ts=${Date.now()}`;
         const agregar = d => (d.results || []).forEach(o => {
             if (o && o.status !== 'cancelled' && o.shipping && o.shipping.id && !orders.has(o.id)) orders.set(o.id, { o, cuenta, proxy, sub });
         });
         let d;
-        try { d = await fetchML(proxy, url(0)); ok++; } catch (e) { return; }
+        try { d = await leerML(proxy, url(0)); ok++; } catch (e) { malas++; return; }
         const totalML = Number(d.paging && d.paging.total) || 0;
         if (totalML > SI_MAX_FILTRO) return;   // ML ignoró el filtro
         agregar(d);
         const total = Math.min(totalML, 1000), offs = [];
         for (let off = 50; off < total; off += 50) offs.push(off);
-        await Promise.all(offs.map(off => fetchML(proxy, url(off)).then(agregar).catch(() => {})));
+        await Promise.all(offs.map(off => leerML(proxy, url(off)).then(agregar).catch(() => { malas++; })));
     }));
     if (!ok) throw new Error('sin respuesta de ML');
+    _malas[cuenta] = malas;
+    _incompletas[cuenta] = malas + await controlarEnvios(cuenta, proxy, orders);
     return [...orders.values()];
 }
 // Agrupa por SKU (packs descompuestos). Si ya se pidió el envío, manda su estado real.
@@ -461,7 +525,7 @@ async function verificarArt(nombre) {
 function actualizar(force) {
     return cargarVentas(force)
         .then(() => { render(); return verificarArt(_art); })
-        .then(render)
+        .then(() => { render(); return revisarCarritos(); })
         .catch(e => setStatus('<span class="err">⚠ ' + esc(e.message) + '</span>'));
 }
 
@@ -517,6 +581,8 @@ function pintarStatus() {
     let tot = 0; _data.porSku.forEach(e => { tot += e.u; });
     let h = `<b>${_data.nVentas}</b> ventas sin imprimir · <b>${tot}</b> prendas · ${fmtHora.format(new Date(_ts))}`;
     if (_err.length) h += ` · <span class="err">⚠ falló ${_err.join(' y ')}</span>`;
+    if (Object.values(_incompletas).some(Boolean)) h += ' · <span class="err">⚠ pueden faltar prendas: tocá 🔄</span>';
+    if (_revisando) h += ' · controlando carritos…';
     if (_data.desconocidos.length) h += ` · <span class="warn" id="verDesc">${_data.desconocidos.length} sin reconocer</span>`;
     setStatus(h);
 }
