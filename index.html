@@ -5,159 +5,273 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mikra - Control de Stock</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#1a2744">
+<meta name="theme-color" content="#1d3a5f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Mikra Stock">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<script>try { if (localStorage.getItem('ctrlstock_tema') === 'osc') document.documentElement.classList.add('osc'); } catch (e) {}</script>
 <style>
-    :root {
-        --bg: #0f1b2e; --card: #162540; --card2: #1b2d4d; --input: #0f1e33; --border: #2a4a7f;
-        --text: #e2e8f0; --text2: #94a3b8; --text3: #64748b;
-        --primary: #4facfe; --yellow: #facc15; --green: #22c55e; --red: #ef4444; --red2: #f87171;
-        --mikra: #d070ff; --chaya: #ffaa44;
+    /* Blanco de entrada (colores de Envíos Flex / Cambios) · oscuro = :root.osc con el botón de la luna */
+    :root { color-scheme: light;
+        --bg: #f2f4f6; --card: #ffffff; --card2: #f7f9fb; --input: #ffffff; --border: #dde3ea; --border2: #b9c4d0;
+        --text: #1b2430; --text2: #4b5666; --text3: #5d6878;
+        --primary: #1d3a5f; --on: #ffffff; --suave: #e6eef8; --cab: #1d3a5f; --cab2: #c9d8ea;
+        --green: #0f7a4c; --green-s: #dff3e7; --red: #b3261e; --red-s: #fdeae8; --amber: #8a4405; --amber-s: #fff0dc;
+        --mikra: #1f5fa8; --mikra-s: #e3eefb; --chaya: #a31f5e; --chaya-s: #fbe6ef;
+        --toast: #1b2430; --toast-t: #ffffff; --sombra: 0 8px 24px #1b24302e;
+    }
+    :root.osc { color-scheme: dark;
+        --bg: #0f1b2e; --card: #162540; --card2: #1b2d4d; --input: #0f1e33; --border: #2a4062; --border2: #47648f;
+        --text: #e8eef7; --text2: #b0bdd0; --text3: #94a3b8;
+        --primary: #7cc0ff; --on: #0b1a2c; --suave: #213a5f; --cab: #0b1626; --cab2: #a9bad0;
+        --green: #5bd990; --green-s: #143d2c; --red: #ff8f88; --red-s: #47232b; --amber: #ffc069; --amber-s: #43331d;
+        --mikra: #9cc8ff; --mikra-s: #1f3a63; --chaya: #ff9fc8; --chaya-s: #482640;
+        --toast: #e8eef7; --toast-t: #0f1b2e; --sombra: 0 8px 24px #0008;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    body { min-height: 100dvh; }
-    button { font-family: inherit; }
-    .app { max-width: 720px; margin: 0 auto; padding-bottom: 120px; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums; }
+    html { scrollbar-color: var(--border2) transparent; }
+    body { min-height: 100dvh; font-size: 16px; line-height: 1.35; }
+    ::selection { background: #bcd6f5; color: #1b2430; }
+    button, input { font-family: inherit; }
+    button { cursor: pointer; color: inherit; touch-action: manipulation; }
+    :focus-visible { outline: 3px solid #4d94e0; outline-offset: 2px; }
+    svg.i { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+    .app { --alto: 64px; max-width: 720px; margin: 0 auto; padding-bottom: calc(130px + env(safe-area-inset-bottom)); }
 
     /* Encabezado */
-    .top { position: sticky; top: 0; z-index: 50; background: var(--card); border-bottom: 1px solid var(--border); padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+    .cabeza { background: var(--cab); color: #fff; }
+    .top { position: sticky; top: 0; z-index: 50; padding: calc(10px + env(safe-area-inset-top)) 12px 12px; }
     .top-row { display: flex; align-items: center; gap: 8px; }
-    .top h1 { flex: 1; margin: 0; font-size: 1.05em; font-weight: 800; color: var(--primary); white-space: nowrap; }
-    .hbtn { flex: none; width: 38px; height: 36px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,0.06); color: var(--text); font-size: 1.05em; cursor: pointer; }
-    .hbtn.spin { animation: spin .8s linear infinite; }
+    .top-tx { flex: 1; min-width: 0; }
+    .top h1 { display: flex; align-items: center; gap: 8px; white-space: nowrap; margin: 0 0 2px; font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+    .status { font-size: 13px; color: var(--cab2); min-height: 18px; }
+    .status b { color: #fff; font-weight: 700; }
+    .hbtn { flex: none; width: 44px; height: 44px; border-radius: 11px; border: 1px solid #ffffff4d; background: transparent; color: #fff; display: grid; place-items: center; padding: 0; }
+    .hbtn:hover { background: #ffffff1f; }
+    .cabeza :focus-visible { outline-color: #fff; }
+    body.spin .ref svg { animation: spin .8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    .status { font-size: 0.74em; color: var(--text2); margin-top: 4px; line-height: 1.45; min-height: 1.1em; }
-    .status b { color: var(--text); }
-    .status .warn { color: var(--yellow); text-decoration: underline; cursor: pointer; }
-    .status .err { color: var(--red); font-weight: 700; }
-    .q { width: 100%; margin-top: 8px; padding: 11px 13px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--input); color: var(--text); font-size: 16px; outline: none; }
-    .q:focus { border-color: var(--primary); }
+    .busca { position: relative; margin-top: 10px; }
+    .busca svg { position: absolute; left: 13px; top: 13px; color: var(--text3); pointer-events: none; }
+    .q { width: 100%; height: 48px; padding: 0 13px 0 43px; border-radius: 11px; border: 1px solid transparent; background: var(--card); color: var(--text); font-size: 16px; caret-color: var(--primary); }
+    .q::placeholder { color: var(--text3); opacity: 1; }
+    .spinner { display: inline-block; width: 13px; height: 13px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: spin .7s linear infinite; vertical-align: -2px; }
 
-    .spinner { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.15); border-top-color: var(--yellow); animation: spin .7s linear infinite; vertical-align: -2px; }
+    /* Avisos de arriba */
+    .avisos { padding: 0 12px; }
+    .aviso { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 10px 10px 14px; border-radius: 12px; background: var(--amber-s); color: var(--amber); font-size: 14px; }
+    .aviso.mal { background: var(--red-s); color: var(--red); }
+    .aviso.info { background: var(--suave); color: var(--primary); }
+    .aviso div { flex: 1; min-width: 0; }
+    .aviso b { display: block; font-weight: 700; }
+    .aviso button { flex: none; min-height: 44px; padding: 0 13px; border-radius: 10px; border: 1px solid currentColor; background: var(--card); color: inherit; font-weight: 700; font-size: 14px; }
 
     /* Lista de artículos */
-    .lst { padding: 8px 10px; }
-    .sub { font-size: 0.7em; font-weight: 800; color: var(--text2); text-transform: uppercase; letter-spacing: .4px; margin: 6px 4px 6px; }
-    .art { display: flex; align-items: center; gap: 11px; padding: 7px; border-radius: 12px; background: var(--card); border: 1px solid transparent; margin-bottom: 6px; cursor: pointer; }
-    .art:active { border-color: var(--primary); }
-    .art img, .ph { width: 52px; height: 52px; border-radius: 9px; object-fit: cover; flex: none; background: var(--input); }
+    .lst { padding: 10px 12px; }
+    .solapas { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--border) 75%, var(--bg)); margin-bottom: 10px; }
+    .solapas button { flex: 1; min-height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--text2); font-size: 14px; font-weight: 600; }
+    .solapas button.on { background: var(--card); color: var(--text); font-weight: 700; box-shadow: 0 1px 3px #0002; }
+    .solapas b { margin-left: 5px; color: var(--primary); }
+    .solapas .neg b { color: var(--red); }
+    .sub { font-size: 14px; font-weight: 600; color: var(--text2); margin: 4px 2px 8px; }
+    .art { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 8px 12px 8px 8px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); margin-bottom: 7px; font-size: 15px; }
+    .art:hover { border-color: var(--border2); }
+    .art:active, .art.on { background: var(--suave); border-color: var(--primary); }
+    .art img, .ph { width: 54px; height: 54px; border-radius: 9px; object-fit: cover; flex: none; background: var(--card2); }
     .art-mid { flex: 1; min-width: 0; }
-    .art-nom { font-weight: 700; font-size: 0.95em; line-height: 1.25; }
-    .art-stk { font-size: 0.74em; color: var(--text2); margin-top: 2px; }
-    .badge { flex: none; text-align: right; font-weight: 900; font-size: 1.2em; color: var(--yellow); font-variant-numeric: tabular-nums; padding-right: 4px; }
-    .badge small { display: block; font-size: 0.5em; font-weight: 700; opacity: .7; text-transform: uppercase; }
-    .badge.cero { color: var(--text3); }
-    .empty { text-align: center; padding: 30px 14px; color: var(--text2); font-size: 0.9em; line-height: 1.5; }
+    .art-nom { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+    .art-nom em { font-style: normal; color: var(--primary); font-weight: 700; }
+    .art-stk { font-size: 13px; color: var(--text2); margin-top: 2px; }
+    .art-stk .neg { color: var(--red); font-weight: 600; }
+    .badge { flex: none; text-align: right; font-weight: 700; font-size: 20px; color: var(--primary); line-height: 1.1; }
+    .badge small { display: block; font-size: 12px; font-weight: 500; color: var(--text2); }
+    .badge.cero { color: var(--text3); font-weight: 500; }
+    .empty { text-align: center; padding: 34px 18px; color: var(--text2); font-size: 15px; line-height: 1.5; }
 
     /* Detalle */
-    .det { padding: 8px 10px; }
-    .dhead { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; }
-    .back { flex: none; width: 42px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,0.06); color: var(--text); font-size: 1.15em; font-weight: 900; cursor: pointer; }
-    .dhead img { width: 54px; height: 54px; border-radius: 10px; object-fit: cover; flex: none; }
-    .dnom { font-weight: 800; font-size: 1em; line-height: 1.25; }
-    .dtot { font-size: 0.8em; color: var(--yellow); font-weight: 800; margin-top: 3px; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-    .chip { display: inline-flex; align-items: center; padding: 5px 11px 5px 5px; border-radius: 18px; border: 1px solid var(--border); background: transparent; color: #cbd5e1; font-size: 0.82em; font-weight: 700; cursor: pointer; }
-    .chip.sinimg { padding-left: 11px; }
-    .chip img, .chip .cph { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; margin-right: 6px; flex: none; background: var(--input); }
-    .chip b { color: var(--yellow); margin-left: 5px; }
-    .chip.cero { opacity: .55; }
-    .chip.on { background: var(--primary); border-color: var(--primary); color: #0f1e33; opacity: 1; }
-    .chip.on b { color: #0f1e33; }
-    .chip.mas { border-style: dashed; color: var(--text2); padding-left: 11px; }
+    .det { padding: 0 12px; }
+    .dhead { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 10px; margin: 0 -12px 12px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; min-height: var(--alto); }
+    .dhead img { width: 46px; height: 46px; border-radius: 9px; object-fit: cover; flex: none; }
+    .dtx { flex: 1; min-width: 0; }
+    .dnom { font-weight: 700; font-size: 16px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .dtot { font-size: 13px; color: var(--cab2); margin-top: 2px; }
+    .dtot b { color: #fff; }
 
-    table.t { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-    .t th { font-size: 0.64em; text-transform: uppercase; letter-spacing: .3px; color: var(--text2); font-weight: 700; text-align: right; padding: 4px 5px; white-space: nowrap; }
-    .t th:first-child, .t td:first-child { text-align: left; }
-    .t td { padding: 7px 5px; text-align: right; font-size: 0.95em; border-top: 1px solid rgba(42,74,127,0.6); white-space: nowrap; }
-    .t th:last-child, .t td:last-child { text-align: center; width: 64px; }
-    .crow td { font-weight: 800; background: rgba(79,172,254,0.08); font-size: 0.88em; text-align: left !important; border-top: 2px solid var(--border); }
-    .crow img { width: 30px; height: 30px; border-radius: 7px; object-fit: cover; vertical-align: middle; margin-right: 8px; background: var(--input); }
-    .row td:first-child { cursor: pointer; }
-    .row.open td { background: rgba(79,172,254,0.14); }
-    .row.edit td { background: rgba(250,204,21,0.08); }
-    .row.edit td:first-child { box-shadow: inset 3px 0 var(--yellow); }
-    .row.falta td:first-child { box-shadow: inset 3px 0 var(--red); }
-    .tal { font-weight: 900; }
-    .tal small { display: block; font-size: 0.62em; font-weight: 600; color: var(--text3); }
-    .tal.tcol { font-weight: 800; font-size: 0.9em; text-align: left; }
-    .tal.tcol img { width: 26px; height: 26px; border-radius: 6px; object-fit: cover; vertical-align: middle; margin-right: 6px; background: var(--input); }
-    .chips.talles { align-items: center; }
-    .chips.talles .lbl { font-size: 0.75em; font-weight: 800; color: var(--text3); margin-right: 2px; }
-    .chip.tchip { padding: 5px 11px; min-width: 38px; justify-content: center; }
-    .p { font-weight: 900; color: var(--yellow); }
-    .p.cero { color: var(--text3); font-weight: 600; }
-    .e { color: #cbd5e1; }
-    .e.neg { color: var(--red); font-weight: 900; }
-    .arrow { display: block; font-size: 0.78em; font-weight: 900; }
-    .arrow.up { color: var(--green); }
-    .arrow.dn { color: var(--red2); }
-    .s { font-weight: 800; color: var(--green); }
-    .falta-t { color: var(--red2); font-weight: 900; font-size: 0.8em; white-space: normal; }
-    .real { width: 56px; height: 40px; text-align: center; border-radius: 9px; border: 1.5px solid var(--border); background: var(--input); color: var(--yellow); font-size: 17px; font-weight: 900; outline: none; padding: 0; }
-    .real:focus { border-color: var(--yellow); background: #1e3a5f; }
-    .real:disabled { opacity: .35; }
-    .trow td { font-weight: 900; font-size: 0.85em; color: var(--text); border-top: 1px dashed var(--border); }
-    .vrow td { padding: 2px 4px 10px; background: rgba(15,30,51,0.6); text-align: left !important; white-space: normal; }
-    .venta { display: block; padding: 8px 10px; border-radius: 9px; margin-top: 6px; background: rgba(255,255,255,0.05); color: var(--text); text-decoration: none; border-left: 3px solid var(--primary); }
-    .venta.vista { opacity: .5; border-left-color: var(--green); }
-    .v1 { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 0.82em; }
-    .v1 b { margin-right: 2px; }
-    .v2 { font-size: 0.75em; color: var(--text2); margin-top: 3px; }
-    .tag { font-size: 0.85em; font-weight: 800; padding: 2px 6px; border-radius: 5px; white-space: nowrap; }
-    .tag.uds { background: rgba(250,204,21,0.2); color: var(--yellow); }
-    .tag.mikra { background: rgba(156,39,176,0.25); color: var(--mikra); }
-    .tag.chaya { background: rgba(255,107,0,0.25); color: var(--chaya); }
-    .tag.flex { background: rgba(250,204,21,0.15); color: #fde68a; }
-    .tag.colecta { background: rgba(79,172,254,0.2); color: var(--primary); }
-    .tag.otro { background: rgba(56,189,248,0.2); color: #7dd3fc; }
-    .tag.adel { background: #14532d; color: #bbf7d0; }
-    .venta.adel { opacity: .75; }
-    .tag.cambio { background: rgba(46,125,50,0.18); color: #66bb6a; border: 1px solid rgba(46,125,50,0.5); }
-    .tag.pack { background: rgba(245,158,11,0.12); color: #fbbf24; border: 1px dashed rgba(245,158,11,0.45); }
-    .legend { font-size: 0.74em; color: var(--text2); margin: 12px 4px 0; line-height: 1.55; }
+    /* Colores con foto */
+    .cols { display: flex; gap: 8px; overflow-x: auto; margin: 0 -12px 10px; padding: 3px 12px 6px; scrollbar-width: none; }
+    .cols::-webkit-scrollbar { display: none; }
+    .cols.todos { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); overflow: visible; }
+    .col { position: relative; flex: none; width: 78px; padding: 0 0 6px; border-radius: 11px; border: 1px solid var(--border); background: var(--card); overflow: hidden; font-size: 12.5px; line-height: 1.2; text-align: center; display: flex; flex-direction: column; }
+    .cols.todos .col { width: auto; }
+    .col img, .col .cph { width: 100%; height: 66px; object-fit: cover; display: grid; place-items: center; background: var(--card2); color: var(--text2); font-size: 17px; font-weight: 700; font-style: normal; }
+    .col span { flex: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 5px 4px 0; overflow-wrap: anywhere; }
+    .col b { position: absolute; top: 4px; right: 4px; min-width: 24px; padding: 2px 6px; border-radius: 12px; background: var(--primary); color: var(--on); font-size: 13px; }
+    .col.cero img { opacity: .6; }
+    .col.on { border-color: var(--primary); background: var(--primary); color: var(--on); box-shadow: 0 0 0 1px var(--primary); font-weight: 700; }
+    .col.on img { opacity: 1; }
+    .col.mas { border-style: dashed; border-color: var(--border2); background: transparent; }
+    .col.mas .cph { background: transparent; font-size: 17px; color: var(--primary); }
+    .talles { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+    .talles .lbl { font-size: 14px; font-weight: 600; color: var(--text2); margin-right: 2px; }
+    .tchip { min-width: 46px; min-height: 44px; padding: 0 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); font-size: 15px; font-weight: 600; }
+    .tchip b { color: var(--primary); margin-left: 5px; }
+    .tchip.cero { color: var(--text3); }
+    .tchip.on { background: var(--primary); border-color: var(--primary); color: var(--on); }
+    .tchip.on b { color: inherit; }
+    .tchip.neg { background: var(--red-s); border-color: var(--red); color: var(--red); }
+
+    .caja { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+    table.t { width: 100%; border-collapse: separate; border-spacing: 0; }
+    .t th { position: sticky; top: calc(var(--alto) + env(safe-area-inset-top)); z-index: 5; background: var(--card2); font-size: 12.5px; color: var(--text2); font-weight: 600; text-align: right; padding: 9px 5px; white-space: nowrap; border-bottom: 1px solid var(--border); }
+    .t th:first-child { border-radius: 11px 0 0; } .t th:last-child { border-radius: 0 11px 0 0; }
+    .t th:first-child, .t td:first-child { text-align: left; padding-left: 12px; }
+    .t td { padding: 6px 5px; text-align: right; font-size: 17px; border-top: 1px solid var(--border); white-space: nowrap; vertical-align: middle; height: 60px; }
+    .t th:last-child, .t td:last-child { text-align: center; width: 78px; padding-right: 10px; }
+    .t td small { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.2; min-height: 15px; color: var(--text3); }
+    .crow td { height: auto; font-weight: 700; background: var(--suave); font-size: 15px; text-align: left !important; white-space: normal; }
+    .crow img { width: 34px; height: 34px; border-radius: 7px; object-fit: cover; vertical-align: middle; margin-right: 9px; }
+    .tal button { display: block; border: 0; background: none; padding: 4px 6px 4px 0; text-align: left; font-size: 17px; font-weight: 700; min-height: 44px; min-width: 44px; }
+    .tal button small { font-weight: 500; }
+    .tal button:hover small { text-decoration: underline; text-underline-offset: 2px; }
+    .tal.tcol button { font-size: 14px; white-space: normal; display: flex; align-items: center; gap: 8px; }
+    .tal.tcol img { width: 34px; height: 34px; border-radius: 7px; object-fit: cover; }
+    .p { font-weight: 700; color: var(--primary); } .p.cero { color: var(--text3); font-weight: 500; }
+    .e.neg { color: var(--red); font-weight: 700; }
+    .e small.up, .e small.dn { color: var(--primary); }
+    .e button { min-height: 44px; border: 1px solid var(--border2); border-radius: 9px; background: var(--card); font-size: 13px; font-weight: 600; padding: 0 8px; }
+    .s { font-weight: 700; }
+    .t .s small.bien { color: var(--green); } .t .s small.dif { color: var(--amber); } .t .s small.mal { color: var(--red); white-space: normal; max-width: 78px; margin-left: auto; }
+    .real { width: 62px; height: 46px; text-align: center; border-radius: 10px; border: 1.5px solid var(--border2); background: var(--input); color: var(--text); font-size: 18px; font-weight: 700; padding: 0; caret-color: var(--primary); }
+    .real::placeholder { color: var(--text3); font-weight: 400; opacity: 1; }
+    .real:disabled { background: var(--card2); border-color: var(--border); }
+    .row.open td { background: var(--suave); }
+    .row.igual td { background: var(--green-s); } .row.igual .real { border-color: var(--green); }
+    .row.edit td { background: var(--amber-s); } .row.edit .real { border-color: var(--amber); }
+    .row.falta td { background: var(--red-s); } .row.falta .real { border-color: var(--red); }
+    .trow td { height: 42px; font-weight: 700; font-size: 15px; background: var(--card2); }
+    .trow td:first-child { font-size: 13.5px; font-weight: 600; color: var(--text2); white-space: normal; }
+    .t tbody tr:last-child td:first-child { border-radius: 0 0 0 11px; } .t tbody tr:last-child td:last-child { border-radius: 0 0 11px; }
+    .vrow td { padding: 2px 8px 10px !important; background: var(--suave); text-align: left !important; white-space: normal; height: auto; border-top: 0; }
+    .venta { display: block; padding: 10px 12px; border-radius: 10px; margin-top: 7px; background: var(--card); border: 1px solid var(--border); color: var(--text); text-decoration: none; }
+    .venta:hover { border-color: var(--border2); }
+    .venta.vista { border-color: var(--green); } .venta.vista .v1 > b::after { content: ' ✓ vista'; color: var(--green); font-size: 12.5px; }
+    .v1 { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; }
+    .v2 { font-size: 13px; color: var(--text2); margin-top: 4px; }
+    .tag { font-size: 12.5px; font-weight: 600; padding: 2px 7px; border-radius: 6px; white-space: nowrap; background: var(--card2); color: var(--text2); border: 1px solid var(--border); }
+    .tag.uds { background: var(--suave); color: var(--primary); border-color: transparent; }
+    .tag.mikra { background: var(--mikra-s); color: var(--mikra); border-color: transparent; } .tag.chaya { background: var(--chaya-s); color: var(--chaya); border-color: transparent; }
+    .tag.adel, .tag.cambio { background: var(--green-s); color: var(--green); border-color: transparent; white-space: normal; }
+    .tag.otro { background: var(--amber-s); color: var(--amber); border-color: transparent; }
+    .legend { font-size: 14px; color: var(--text2); margin: 14px 2px 0; line-height: 1.5; max-width: 68ch; }
+    .legend b { color: var(--text); }
 
     /* Pie: ajustes listos */
-    .foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: none; align-items: center; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #0b1626; border-top: 1px solid var(--border); box-shadow: 0 -8px 24px rgba(0,0,0,0.4); }
-    .foot.show { display: flex; }
-    .foot-in { max-width: 720px; margin: 0 auto; width: 100%; display: flex; align-items: center; gap: 8px; }
-    .ftxt { flex: 1; min-width: 0; font-size: 0.85em; font-weight: 800; color: var(--yellow); line-height: 1.3; }
-    .ftxt small { display: block; color: var(--text2); font-weight: 600; font-size: 0.82em; }
-    .fbtn { flex: none; border: none; border-radius: 11px; padding: 12px 15px; font-weight: 900; font-size: 0.95em; cursor: pointer; background: var(--green); color: #052e16; }
-    .fbtn.sec { background: rgba(255,255,255,0.08); color: #cbd5e1; border: 1px solid var(--border); }
+    .foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; visibility: hidden; transform: translateY(100%); transition: transform .28s cubic-bezier(.16,1,.3,1), visibility .28s; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--border); box-shadow: 0 -6px 20px #1b24301f; }
+    .foot.show { visibility: visible; transform: none; }
+    .foot-in { max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 10px; }
+    .ftxt { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.3; }
+    .ftxt small { display: block; color: var(--text2); font-weight: 500; font-size: 13px; }
+    .fbtn { flex: none; min-height: 48px; border: 1px solid var(--primary); border-radius: 11px; padding: 0 18px; font-weight: 700; font-size: 15px; background: var(--primary); color: var(--on); }
+    .fbtn:hover { filter: brightness(1.12); }
+    .fbtn.sec { background: var(--card); color: var(--text); border-color: var(--border2); }
+    .fbtn:disabled { opacity: .55; cursor: default; }
 
-    /* Avisos */
-    .toasts { position: fixed; left: 0; right: 0; bottom: 84px; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; padding: 0 12px; }
-    .toast { max-width: 520px; width: 100%; padding: 10px 13px; border-radius: 11px; background: #1e293b; border: 1px solid var(--border); font-size: 0.85em; font-weight: 700; box-shadow: 0 6px 20px rgba(0,0,0,0.45); transition: opacity .3s; }
-    .toast.ok { border-color: var(--green); color: #86efac; }
-    .toast.err { border-color: var(--red); color: #fca5a5; }
+    /* Hojas: revisar antes de enviar · últimos ajustes */
+    dialog { border: 0; padding: 0; color: var(--text); background: var(--card); width: 100%; max-width: 560px; max-height: 88dvh; margin: auto auto 0; border-radius: 18px 18px 0 0; box-shadow: var(--sombra); overflow: hidden; }
+    dialog[open] { display: flex; flex-direction: column; animation: sube .28s cubic-bezier(.16,1,.3,1); }
+    dialog::backdrop { background: #1b243080; }
+    @keyframes sube { from { transform: translateY(40px); } }
+    .dl-h { display: flex; align-items: center; gap: 10px; padding: 14px 10px 10px 18px; }
+    .dl-h h2 { flex: 1; margin: 0; font-size: 18px; font-weight: 700; }
+    .dl-h small { display: block; font-size: 13.5px; font-weight: 400; color: var(--text2); margin-top: 2px; }
+    .eq { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--text2); padding: 0; }
+    .eq:hover { background: var(--card2); color: var(--text); }
+    .dl-b { overflow-y: auto; padding: 0 18px 8px; overscroll-behavior: contain; }
+    .dl-b h3 { margin: 16px 0 2px; font-size: 14px; font-weight: 600; color: var(--text2); }
+    .aj { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); }
+    h3 + .aj { border-top: 0; }
+    .aj img, .aj .ph { width: 44px; height: 44px; border-radius: 8px; }
+    .aj img { object-fit: cover; }
+    .aj-m { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
+    .aj-m small { display: block; font-size: 13px; font-weight: 400; color: var(--text2); }
+    .aj-m small.mal { color: var(--red); font-weight: 600; }
+    .aj-n { text-align: right; font-size: 17px; font-weight: 700; white-space: nowrap; }
+    .aj-n s { color: var(--text3); font-weight: 500; text-decoration: none; }
+    .aj-n small { display: block; font-size: 13px; color: var(--text2); font-weight: 600; }
+    .aj .des { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border2); background: var(--card); font-weight: 600; font-size: 14px; }
+    .aj .des:disabled { border-color: transparent; color: var(--text2); background: none; padding: 0; }
+    .dl-f { display: flex; gap: 10px; padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
+    .dl-f .fbtn:last-child { flex: 1; }
+
+    /* Clave */
+    .clave { position: fixed; inset: 0; z-index: 2147483000; background: #1b2430a6; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .clave form { background: var(--card); border-radius: 16px; padding: 20px; width: 100%; max-width: 340px; box-shadow: var(--sombra); }
+    .clave h2 { margin: 0 0 4px; font-size: 18px; } .clave p { margin: 0 0 12px; font-size: 14px; color: var(--text2); }
+    .clave input { width: 100%; height: 48px; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--border2); background: var(--input); color: var(--text); font-size: 17px; }
+    .clave div { display: flex; gap: 8px; margin-top: 14px; } .clave .fbtn { flex: 1; }
+
+    /* Avisos chiquitos */
+    .toasts { position: fixed; left: 0; right: 0; bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; padding: 0 12px; }
+    dialog .toasts { bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
+    .toast { max-width: 520px; width: 100%; padding: 12px 14px; border-radius: 11px; background: var(--toast); color: var(--toast-t); font-size: 14px; font-weight: 600; box-shadow: var(--sombra); transition: opacity .3s; display: flex; align-items: center; gap: 10px; }
+    .toast.ok { background: #0f6b43; color: #fff; } .toast.err { background: #a3221b; color: #fff; }
+    .toast button { pointer-events: auto; margin: -8px -8px -8px auto; min-height: 44px; border: 0; background: none; color: inherit; font-weight: 700; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+    .solo-pc { display: none; }
+
+    @media (min-width: 1000px) {   /* PC: la lista a la izquierda y el artículo a la derecha */
+        .app { max-width: 1320px; display: grid; grid-template-columns: 400px minmax(0, 1fr); column-gap: 20px; padding: 0 20px 110px; align-items: start; }
+        .cab-pc { grid-column: 1 / -1; position: sticky; top: 0; z-index: 50; margin: 0 -20px; }
+        .top { position: static; padding: 12px 20px; display: flex; gap: 20px; align-items: center; }
+        body { background: linear-gradient(var(--cab), var(--cab)) 0 0 / 100% 72px no-repeat, var(--bg); }
+        .top-row { flex: 1; order: 2; } .busca { width: 400px; margin: 0; order: 1; }
+        .avisos { padding: 0 20px; background: var(--bg); }
+        .lst { position: sticky; top: 72px; max-height: calc(100dvh - 72px); overflow-y: auto; padding: 14px 4px 110px; scrollbar-width: thin; }
+        .det { padding: 14px 0 0; }
+        .dhead { position: static; background: none; color: var(--text); margin: 0 0 12px; padding: 0; }
+        .dhead img { width: 60px; height: 60px; } .dnom { font-size: 20px; } .dtot { color: var(--text2); font-size: 14px; } .dtot b { color: var(--text); }
+        .dhead .hbtn { display: none; }
+        .cols { margin: 0 0 12px; padding: 3px 2px 6px; flex-wrap: wrap; overflow: visible; }
+        .t th { top: 72px; }
+        .t th, .t td { padding-left: 14px; padding-right: 14px; } .t th:last-child, .t td:last-child { width: 110px; }
+        .foot-in { max-width: 1280px; } .solo-pc { display: block; }
+        dialog { margin: auto; border-radius: 18px; }
+    }
+    @media (max-width: 999.9px) { body.endet .cab-pc .top, body.endet #lst { display: none; } body:not(.endet) #det { display: none; } }
+    @media (max-width: 420px) { .talles .lbl { display: none; } .tchip { min-width: 44px; padding: 0 9px; } .talles { gap: 5px; } }
+    @media (max-width: 359px) { .top h1 { font-size: 15px; gap: 6px; } .top h1 img { width: 22px; height: 22px; } .top-row { gap: 5px; } .real { width: 52px; } .t td, .t th { padding-left: 3px; padding-right: 3px; } .t td:last-child, .t th:last-child { width: 62px; } }
+    @media (prefers-reduced-motion: reduce) { .foot, dialog[open] { transition: none; animation: none; } }
 </style>
 </head>
 <body>
 <div class="app">
-    <div class="top">
-        <div class="top-row">
-            <h1>📋 Control de Stock</h1>
-            <button class="hbtn" id="btnRefresh" title="Volver a traer las ventas y el stock de Ecom">🔄</button>
-        </div>
-        <div class="status" id="status"></div>
-        <input class="q" id="q" type="search" placeholder="🔍 Buscar artículo (ej: calza oxford)" autocomplete="off" enterkeyhint="search">
+    <div class="cab-pc" id="cab">
+        <header class="top cabeza">
+            <div class="top-row">
+                <div class="top-tx"><h1><img src="icon-192.png" alt="" width="28" height="28" style="border-radius:7px;flex:none">Control de Stock</h1><div class="status" id="status" aria-live="polite"></div></div>
+                <button class="hbtn" id="btnHist" title="Últimos ajustes" aria-label="Últimos ajustes"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3.5 2"/></svg></button>
+                <button class="hbtn" id="btnTema" title="Claro u oscuro" aria-label="Cambiar entre claro y oscuro"><svg class="i" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/></svg></button>
+                <button class="hbtn ref" id="btnRefresh" title="Volver a traer las ventas y el stock de Ecom" aria-label="Actualizar"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4L3 9.5M3 4v5.5h5.5M4 13a8 8 0 0 0 14.3 4L21 14.5M21 20v-5.5h-5.5"/></svg></button>
+            </div>
+            <div class="busca"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <input class="q" id="q" type="search" placeholder="Artículo, color, talle o SKU" aria-label="Buscar artículo, color, talle o SKU" autocomplete="off" enterkeyhint="search"></div>
+        </header>
     </div>
+    <div class="avisos" id="avisos" style="grid-column:1/-1"></div>
     <div class="lst" id="lst"></div>
-    <div class="det" id="det" style="display:none"></div>
+    <div class="det" id="det"></div>
 </div>
 <div class="foot" id="foot">
     <div class="foot-in">
         <div class="ftxt" id="ftxt"></div>
-        <button class="fbtn sec" id="fDesc">Descartar</button>
-        <button class="fbtn" id="fSend">✅ Enviar</button>
+        <button class="fbtn" id="fRev">Revisar y enviar</button>
     </div>
 </div>
-<div class="toasts" id="toasts"></div>
+<dialog id="dlRev" aria-label="Revisar ajustes"></dialog>
+<dialog id="dlHist" aria-label="Últimos ajustes"></dialog>
+<div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script>
 // ═══════════════════════════════════════════════════════════════════════
@@ -180,14 +294,11 @@ function _claveGuardar(v) { try { v ? localStorage.setItem(CLAVE_LS, v) : localS
 function pedirClaveStock(mal) {
     return new Promise(res => {
         const o = document.createElement('div');
-        o.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif';
-        o.innerHTML = '<form style="background:#1e2433;color:#fff;border-radius:16px;padding:20px;width:100%;max-width:330px;box-shadow:0 10px 40px rgba(0,0,0,.5)">' +
-            '<div style="font-size:1.15em;font-weight:800;margin-bottom:6px">🔒 Clave para modificar stock</div>' +
-            '<div style="font-size:.9em;opacity:.8;margin-bottom:12px">' + (mal ? '❌ Clave incorrecta, probá de nuevo.' : 'Se pide una sola vez en este equipo.') + '</div>' +
-            '<input type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #445;background:#111722;color:#fff;font-size:1.1em">' +
-            '<div style="display:flex;gap:8px;margin-top:14px">' +
-            '<button type="button" data-x style="flex:1;padding:11px;border-radius:10px;border:0;background:#394155;color:#fff;font-weight:700;font-size:1em">Cancelar</button>' +
-            '<button style="flex:1;padding:11px;border-radius:10px;border:0;background:#22c55e;color:#04210f;font-weight:800;font-size:1em">Guardar</button></div></form>';
+        o.className = 'clave';
+        o.innerHTML = '<form><h2>Clave para modificar stock</h2>' +
+            '<p>' + (mal ? 'Esa clave no es. Probá de nuevo.' : 'Se pide una sola vez en este equipo.') + '</p>' +
+            '<input type="password" aria-label="Clave" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false">' +
+            '<div><button type="button" class="fbtn sec" data-x>Cancelar</button><button class="fbtn">Guardar</button></div></form>';
         const inp = o.querySelector('input'), fin = v => { o.remove(); res(v); };
         o.querySelector('[data-x]').onclick = () => fin('');
         o.querySelector('form').onsubmit = e => { e.preventDefault(); const v = inp.value.trim(); if (!v) return; _claveGuardar(v); fin(v); };
@@ -302,7 +413,7 @@ function armarArticulos() {
         const d = skuData[s]; if (!d.nombre || packNoms.has(d.nombre)) continue;
         let a = m.get(d.nombre);
         if (!a) { a = { nombre: d.nombre, total: 0, img: '', _n: norm(d.nombre) }; m.set(d.nombre, a); }
-        a.total += d.s || 0;
+        a.total += Math.max(0, d.s || 0);
         if (!a.img && d.img) a.img = d.img;
     }
     artList = [...m.values()].sort((x, y) => y.total - x.total);
@@ -485,7 +596,7 @@ function agregar() {
 function cargarVentas(force) {
     if (!force && _filas && Date.now() - _ts < SI_TTL) return Promise.resolve();
     if (_loading) return _loading;
-    $('btnRefresh').classList.add('spin');
+    document.body.classList.add('spin');
     if (!_data) setStatus('<span class="spinner"></span> Buscando ventas sin imprimir en Mikra y Chaya…');
     _loading = (async () => {
         const cuentas = Object.entries(ML_PROXIES);
@@ -495,7 +606,7 @@ function cargarVentas(force) {
         _filas = filas; _ts = Date.now(); _err = errores;
         _ship.clear(); _shipReq.clear();
         _data = agregar();
-    })().finally(() => { _loading = null; $('btnRefresh').classList.remove('spin'); });
+    })().finally(() => { _loading = null; document.body.classList.remove('spin'); });
     return _loading;
 }
 // Estado real de los envíos SOLO de las ventas del artículo abierto (el listado puede venir atrasado)
@@ -569,35 +680,208 @@ function ajuste(s) {
     const e = _ecom[s];
     if (typeof e !== 'number') return null;
     const p = pend(s), real = Number(r), nuevo = Math.max(0, real - p);
-    return { sku: s, real, ecom: e, nuevo, delta: nuevo - e, faltan: Math.max(0, p - real) };
+    return { sku: s, real, ecom: e, nuevo, delta: nuevo - e, faltan: Math.max(0, p - real), dif: real - (e + p) };
 }
 const ajustesListos = () => Object.keys(_real).map(ajuste).filter(a => a && a.delta !== 0);
+const miles = n => Number(n).toLocaleString('es-AR');
+const signo = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
+const plural = (n, uno, varios) => `${miles(n)} ${n === 1 ? uno : varios}`;
+const esPC = () => matchMedia('(min-width: 1000px)').matches;
+const ICO = {
+    x: '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    atras: '<svg class="i" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
+};
+const fotoImg = (u, extra) => u ? `<img src="${esc(u)}" referrerpolicy="no-referrer" alt=""${extra || ''}>` : '<div class="ph"></div>';
+const lblSku = s => { const d = skuData[s] || {}; return [d.color, d.talle && 'talle ' + d.talle].filter(Boolean).join(' · ') || 'SKU ' + s; };
+
+// ── Lo que contaste queda guardado en este equipo hasta que lo mandes (12 horas) ──
+const BORR_LS = 'ctrlstock_borrador', BORR_MAX = 12 * 3600e3;
+let _recuperado = null;   // { ts, n } → se avisa arriba
+function guardarBorrador() {
+    try { Object.keys(_real).length ? localStorage.setItem(BORR_LS, JSON.stringify({ ts: Date.now(), real: _real })) : localStorage.removeItem(BORR_LS); } catch (e) {}
+}
+function leerBorrador() {
+    try {
+        const b = JSON.parse(localStorage.getItem(BORR_LS) || 'null');
+        if (!b || Date.now() - b.ts > BORR_MAX) { localStorage.removeItem(BORR_LS); return; }
+        for (const s in b.real) if (skuData[s] && _real[s] === undefined) _real[s] = b.real[s];
+        const n = Object.keys(_real).length;
+        if (n) { _recuperado = { ts: b.ts, n }; cargarEcom(Object.keys(_real)); }
+    } catch (e) {}
+}
+
+// ── Últimos ajustes (en este equipo) y deshacer ──
+const HIST_LS = 'ctrlstock_historial';
+const histLeer = () => { try { return JSON.parse(localStorage.getItem(HIST_LS) || '[]'); } catch (e) { return []; } };
+const histGuardar = h => { try { localStorage.setItem(HIST_LS, JSON.stringify(h.slice(0, 200))); } catch (e) {} };
+function histMarcar(k, datos) { const h = histLeer(), x = h.find(y => y.k === k); if (x) { Object.assign(x, datos); histGuardar(h); } }
+// El buscador de Ecom puede quedar atrasado varios minutos después de un cambio (mismo control que la Carga masiva):
+// se compara con el último movimiento registrado; si no coincide, no se toca nada.
+const MOVS_URL = 'https://ecomm-movimientos.rafaelassir.workers.dev/movimientos';
+async function ecomAlDia(sku) {   // true = al día · false = atrasado · null = no se pudo comprobar
+    try {
+        const [d, m] = await Promise.all([
+            fetchJSON(`${WORKER}/get-stock?sku=${encodeURIComponent(sku)}`, 25000),
+            fetchJSON(`${MOVS_URL}?sku=${encodeURIComponent(sku)}&dias=2`, 25000)]);
+        if (!d || typeof d.stock !== 'number' || !m || !Array.isArray(m.movimientos)) return null;
+        const mov = m.movimientos.filter(x => String(x.sku_hijo) === String(sku) && x.stock_nuevo != null);
+        const max = mov.reduce((a, x) => x.fecha > a ? x.fecha : a, '');
+        const ult = mov.filter(x => x.fecha === max).map(x => Number(x.stock_nuevo));
+        return !ult.length || ult.includes(d.stock);
+    } catch (e) { return null; }
+}
+const _deshaciendo = new Set();
+function deshacer(k) {
+    const h = histLeer().find(x => x.k === k);
+    if (!h || h.deshecho || h.duda || _deshaciendo.has(k)) return;
+    _deshaciendo.add(k); pintarHist();
+    const t = toast(`Deshaciendo ${h.lbl}…`);
+    enCola(async () => {
+        let mandado = false;
+        try {
+            const ok = await ecomAlDia(h.sku);
+            if (ok === false) return t.set('Ecom todavía no terminó de tomar ese cambio. No se tocó nada: probá en unos minutos.', 'err');
+            if (ok === null) return t.set('No pude comprobar el stock en Ecom. No se tocó nada: probá de nuevo.', 'err');
+            mandado = true;
+            // se deshace por diferencia (no vuelve al número viejo): así respeta lo que se vendió en el medio
+            const res = (await postStock([{ sku: h.sku, qty: h.delta, motivo: 'Ajuste manual' }]))[0];
+            if (!res || res.error) return t.set(`No se pudo deshacer: ${(res && res.error) || 'Ecom no contestó'}`, 'err');
+            const ns = Number(res.stock_nuevo);
+            histMarcar(k, { deshecho: Date.now() });
+            if (!isNaN(ns)) { _ecom[h.sku] = ns; _ecomTs[h.sku] = Date.now(); if (skuData[h.sku]) skuData[h.sku].s = ns; }
+            t.set(`Deshecho: ${h.lbl}${isNaN(ns) ? '' : ' · Ecom ' + ns}`, 'ok');
+        } catch (e) {
+            if (/clave/i.test(e.message) || !mandado) t.set(e.message, 'err');
+            else { histMarcar(k, { duda: 1 }); t.set('Se cortó la conexión y puede haberse deshecho igual. Mirá el stock en Ecom.', 'err'); }
+        } finally { _deshaciendo.delete(k); pintarHist(); pintarFila(h.sku); }
+    });
+}
+function pintarHist() {
+    const d = $('dlHist'), caja = $('toasts'), h = histLeer(), sc = d.querySelector('.dl-b'), y = sc ? sc.scrollTop : 0;
+    let dia = '', html = '';
+    h.forEach(x => {
+        const f = fmtFecha(new Date(x.k).toISOString()), dd = f.replace(/ \d\d:\d\d$/, '');
+        if (dd !== dia) { html += `<h3>${dd}</h3>`; dia = dd; }
+        html += `<div class="aj">${fotoImg(skuData[x.sku] && skuData[x.sku].img)}
+            <div class="aj-m">${esc(x.art)}<small>${esc(x.lbl)} · ${f.slice(-5)}</small></div>
+            <div class="aj-n"><s>${x.antes} →</s> ${x.despues}<small>${signo(x.delta)}</small></div>
+            <button class="des" data-k="${x.k}"${x.deshecho || x.duda || _deshaciendo.has(x.k) ? ' disabled' : ''}>${x.deshecho ? 'Deshecho' : x.duda ? 'Revisar en Ecom' : _deshaciendo.has(x.k) ? '<span class="spinner"></span>' : 'Deshacer'}</button></div>`;
+    });
+    d.innerHTML = `<div class="dl-h"><h2>Últimos ajustes<small>Los que mandaste desde este equipo</small></h2><button class="eq" data-cerrar aria-label="Cerrar">${ICO.x}</button></div>
+        <div class="dl-b">${html || '<div class="empty">Todavía no mandaste ningún ajuste desde acá.<br>Cuando mandes uno, lo vas a poder deshacer desde esta lista.</div>'}</div>`;
+    d.querySelector('.dl-b').scrollTop = y;
+    if (d.open) d.appendChild(caja);
+}
 
 // ── Pantalla ──
-function setStatus(h) { $('status').innerHTML = h; }
+let _statusErr = '';
+function setStatus(h) {
+    const mal = /class="err"/.test(h);
+    _statusErr = mal ? h.replace(/<[^>]*>|⚠/g, '').trim() : '';
+    $('status').innerHTML = mal ? 'Sin datos por ahora' : h;
+    pintarAvisos();
+}
 function pintarStatus() {
-    if (!catalogoOk) return;
-    if (!_data) return;
+    if (!catalogoOk || !_data) return;
     let tot = 0; _data.porSku.forEach(e => { tot += e.u; });
-    let h = `<b>${_data.nVentas}</b> ventas sin imprimir · <b>${tot}</b> prendas · ${fmtHora.format(new Date(_ts))}`;
-    if (_err.length) h += ` · <span class="err">⚠ falló ${_err.join(' y ')}</span>`;
-    if (Object.values(_incompletas).some(Boolean)) h += ' · <span class="err">⚠ pueden faltar prendas: tocá 🔄</span>';
-    if (_revisando) h += ' · controlando carritos…';
-    if (_data.desconocidos.length) h += ` · <span class="warn" id="verDesc">${_data.desconocidos.length} sin reconocer</span>`;
-    setStatus(h);
+    _statusErr = '';
+    $('status').innerHTML = `<b>${miles(tot)}</b> prendas en <b>${miles(_data.nVentas)}</b> ventas sin imprimir · ${_revisando ? 'controlando carritos…' : fmtHora.format(new Date(_ts))}`;
+    pintarAvisos();
+}
+function pintarAvisos() {
+    const a = [];
+    if (_statusErr) a.push(`<div class="aviso mal"><div><b>No se pudo cargar</b>${esc(_statusErr)}</div><button data-av="re">Reintentar</button></div>`);
+    else if (_data) {
+        if (_err.length) a.push(`<div class="aviso mal"><div><b>Falta ${_err.join(' y ')}</b>Mercado Libre no contestó. No cuentes todavía: faltan ventas.</div><button data-av="re">Reintentar</button></div>`);
+        else if (!_revisando && Object.values(_incompletas).some(Boolean)) a.push('<div class="aviso"><div><b>Pueden faltar prendas</b>Algunas ventas no se terminaron de leer.</div><button data-av="re">Reintentar</button></div>');
+        if (_data.desconocidos.length && !_art) a.push(`<div class="aviso info"><div>${plural(_data.desconocidos.length, 'venta con un SKU que no está', 'ventas con SKU que no están')} en el catálogo</div><button data-av="desc">${_verDesc ? 'Cerrar' : 'Ver'}</button></div>`);
+    }
+    if (_recuperado) a.push(`<div class="aviso info"><div><b>Recuperé ${plural(_recuperado.n, 'conteo', 'conteos')} sin enviar</b>De ${fmtFecha(new Date(_recuperado.ts).toISOString()).toLowerCase()}. Si después salió mercadería, volvé a contar.</div><button data-av="borr">Borrar</button><button data-av="okb">Seguir</button></div>`);
+    $('avisos').innerHTML = a.join('');
 }
 function render() {
-    const enDet = !!_art;
-    $('det').style.display = enDet ? '' : 'none';
-    $('lst').style.display = enDet ? 'none' : '';
-    $('q').style.display = enDet ? 'none' : '';
+    const act = document.activeElement, fs = act && act.classList.contains('real') ? act.dataset.sku : null;
+    document.body.classList.toggle('endet', !!_art);
     pintarStatus();
-    if (enDet) renderDetalle(); else renderLista();
+    if (_art) renderDetalle();
+    else $('det').innerHTML = catalogoOk ? '<div class="empty solo-pc" style="padding-top:90px">Elegí un artículo de la lista<br>o buscalo por nombre, color, talle o SKU.</div>' : '';
+    if (!_art || esPC()) renderLista();
     pintarFoot();
+    if (fs) { const i = document.querySelector(`#det .real[data-sku="${CSS.escape(fs)}"]`); if (i && !i.disabled) { i.focus(); const n = i.value.length; try { i.setSelectionRange(n, n); } catch (e) {} } }   // no se cierra el teclado
+}
+
+// Artículos con algún color/talle en negativo en Ecom (se vendió más de lo que figura)
+let _solapa = 'imp', _negBase = null;
+function negativos() {
+    const m = new Map();
+    for (const s in skuData) {
+        const d = skuData[s]; if (packIndex[s] || !d.nombre) continue;
+        const n = typeof _ecom[s] === 'number' ? _ecom[s] : d.s;
+        if (n < 0) { const x = m.get(d.nombre) || { n: 0, u: 0 }; x.n++; x.u += n; m.set(d.nombre, x); }
+    }
+    return m;
+}
+// Búsqueda: por nombre de artículo (como siempre) y además por color, talle o SKU
+let _idx = null, _idxDe = null;
+function indice() {
+    if (_idxDe === skuData) return _idx;
+    const arts = new Set(artList.map(a => a.nombre)), m = new Map();
+    for (const s in skuData) {
+        const d = skuData[s]; if (packIndex[s] || !arts.has(d.nombre)) continue;
+        const k = d.nombre + '|' + (d.color || '—');
+        let x = m.get(k); if (!x) { x = { nombre: d.nombre, color: d.color || '—', _n: norm(d.nombre), _c: norm(d.color), img: '', talles: new Map() }; m.set(k, x); }
+        if (!x.img && d.img) x.img = d.img;
+        const t = norm(d.talle); x.talles.set(t, { talle: d.talle, skus: [...((x.talles.get(t) || {}).skus || []), s] });
+    }
+    _idxDe = skuData;
+    return _idx = [...m.values()];
+}
+const stk = s => Math.max(0, skuData[s].s || 0);
+function buscar(q) {
+    const words = norm(q).trim().split(/\s+/).filter(Boolean);
+    if (words.length === 1 && /^\d{4,}$/.test(words[0]))
+        return Object.keys(skuData).filter(s => s.startsWith(words[0]) && !packIndex[s]).sort((a, b) => stk(b) - stk(a))
+            .map(s => ({ n: skuData[s].nombre, c: skuData[s].color || '—', t: skuData[s].talle || '', img: skuData[s].img, skus: [s], sku: s }));
+    const enteros = n => n.split(/[^a-z0-9ñ]+/);
+    const arts = [], nombres = new Set(), vars = [];
+    artList.forEach(a => {
+        if (!words.every(w => a._n.includes(w))) return;
+        nombres.add(a.nombre); arts.push({ n: a.nombre, img: a.img });
+    });
+    const conTalle = words.length > 1;   // una sola letra suelta no es un talle: recién estás empezando a escribir
+    indice().forEach(x => {
+        let t = null, c = false, n = false;
+        for (const w of words) {
+            if (conTalle && x.talles.has(w) && !t && !enteros(x._n).includes(w)) { t = w; continue; }
+            if (x._n.includes(w)) { n = true; continue; }
+            if (x._c.includes(w)) { c = true; continue; }
+            return;
+        }
+        if (!t && !c) return;
+        if (t && !c && !n) return;
+        const ts = t ? x.talles.get(t) : null;
+        const skus = ts ? ts.skus : [...x.talles.values()].flatMap(y => y.skus);
+        vars.push({ n: x.nombre, c: c ? x.color : '', t: ts ? ts.talle : '', img: c ? x.img : '', skus });
+    });
+    // talle sin color: una sola línea por artículo
+    const junt = new Map();
+    vars.forEach(v => { const k = [v.n, v.c, v.t].join('|'), y = junt.get(k); if (y) y.skus.push(...v.skus); else junt.set(k, v); });
+    const ord = [...junt.values()].map(v => ({ ...v, st: v.skus.reduce((a, s) => a + stk(s), 0) })).sort((a, b) => b.st - a.st);
+    const hayTalle = ord.some(v => v.t);
+    return hayTalle ? [...ord, ...arts] : [...arts, ...ord];
+}
+function filaArt(r) {
+    const u = !_data ? null : r.skus ? r.skus.reduce((a, s) => a + pend(s), 0) : (_data.porArt.get(r.n) || 0);
+    const a = artInfo(r.n), st = r.skus ? r.skus.reduce((x, s) => x + stk(s), 0) : a ? a.total : 0;
+    const det = [r.c, r.t && 'talle ' + r.t].filter(Boolean).join(' · ');
+    return `<button class="art${_art === r.n && (!r.skus || (_color || '') === (r.c || '')) ? ' on' : ''}" data-n="${esc(r.n)}" data-c="${esc(r.c || '')}" data-t="${esc(r.t || '')}"${r.neg ? ' data-neg="1"' : ''}>
+        ${fotoImg(r.img || (a && a.img), ' loading="lazy"')}
+        <span class="art-mid"><span class="art-nom">${esc(r.n)}${det ? ` <em>${esc(det)}</em>` : ''}</span><span class="art-stk" style="display:block">${r.neg ? `<span class="neg">${plural(r.neg.n, 'talle', 'talles')} en negativo (${signo(r.neg.u)})</span>` : `Stock ${miles(st)}${r.sku ? ' · SKU ' + esc(r.sku) : ''}`}</span></span>
+        ${u === null ? '' : `<span class="badge${u ? '' : ' cero'}">${miles(u)}<small>sin imp.</small></span>`}</button>`;
 }
 function renderLista() {
     const lst = $('lst');
-    if (!catalogoOk) { lst.innerHTML = `<div class="empty">${catalogoErr ? '⚠ ' + esc(catalogoErr) + '<br>Tocá 🔄 para reintentar.' : '<span class="spinner"></span> Cargando artículos…'}</div>`; return; }
+    if (!catalogoOk) { lst.innerHTML = `<div class="empty">${catalogoErr ? 'No se pudieron traer los artículos.<br>Tocá <b>Reintentar</b>.' : '<span class="spinner"></span> Cargando artículos…'}</div>`; return; }
     if (_verDesc && _data) {
         lst.innerHTML = '<div class="sub">Ventas con SKU que no está en el catálogo</div>' + _data.desconocidos.map(v =>
             `<a class="venta" href="${ML_VENTA_URL(v.vid)}" target="_blank" rel="noopener">
@@ -605,56 +889,60 @@ function renderLista() {
                 <div class="v2">SKU ${esc(v.sku || '—')} · ${esc(v.titulo)}</div></a>`).join('');
         return;
     }
-    const words = norm(_query).trim().split(/\s+/).filter(Boolean);
-    const porArt = _data ? _data.porArt : null;
-    let arts;
-    if (!words.length) {
-        if (!porArt) { lst.innerHTML = '<div class="empty"><span class="spinner"></span> Buscando ventas sin imprimir…<br>Ya podés buscar un artículo.</div>'; return; }
-        arts = [...porArt.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
-    } else {
-        arts = artList.filter(a => words.every(w => a._n.includes(w))).map(a => a.nombre);
+    if (_query.trim()) {
+        const r = buscar(_query);
+        lst.innerHTML = r.length ? `<div class="sub">${r.length > 60 ? 'Los primeros 60 de ' + miles(r.length) : plural(r.length, 'resultado', 'resultados')}</div>` + r.slice(0, 60).map(filaArt).join('')
+            : '<div class="empty">No encontré nada con eso.<br>Probá con menos palabras o con el SKU.</div>';
+        return;
     }
-    if (!arts.length) { lst.innerHTML = `<div class="empty">${words.length ? 'No encontré ese artículo.' : 'No hay ventas sin imprimir 🎉<br>Buscá un artículo para controlarlo.'}</div>`; return; }
-    lst.innerHTML = (words.length ? '' : '<div class="sub">Artículos con ventas sin imprimir</div>') + arts.slice(0, 60).map(n => {
-        const a = artInfo(n), u = porArt ? (porArt.get(n) || 0) : null;
-        return `<div class="art" data-n="${esc(n)}">
-            ${a && a.img ? `<img src="${esc(a.img)}" loading="lazy" referrerpolicy="no-referrer" alt="">` : '<div class="ph"></div>'}
-            <div class="art-mid"><div class="art-nom">${esc(n)}</div>${a ? `<div class="art-stk">stock ${a.total}</div>` : ''}</div>
-            ${u === null ? '' : `<div class="badge${u ? '' : ' cero'}">${u}<small>sin imp.</small></div>`}</div>`;
-    }).join('');
+    const neg = negativos(), porArt = _data ? _data.porArt : null;
+    const conVentas = porArt ? [...porArt.entries()].filter(x => x[1] > 0).length : 0;
+    const solapas = `<div class="solapas"><button data-s="imp" aria-pressed="${_solapa === 'imp'}" class="${_solapa === 'imp' ? 'on' : ''}">Sin imprimir${porArt ? `<b>${conVentas}</b>` : ''}</button><button data-s="neg" aria-pressed="${_solapa === 'neg'}" class="neg${_solapa === 'neg' ? ' on' : ''}">En negativo<b>${neg.size}</b></button></div>`;
+    let h;
+    if (_solapa === 'neg') {
+        const u = n => porArt ? (porArt.get(n) || 0) : 0;
+        const arts = [...neg].sort((a, b) => u(b[0]) - u(a[0]) || a[1].u - b[1].u);
+        h = arts.length ? arts.map(([n, x]) => filaArt({ n, neg: x })).join('') : '<div class="empty">Ningún artículo está en negativo.</div>';
+    } else if (!porArt) h = '<div class="empty"><span class="spinner"></span> Buscando ventas sin imprimir…<br>Ya podés buscar un artículo.</div>';
+    else {
+        const arts = [...porArt.entries()].sort((a, b) => b[1] - a[1]);
+        h = arts.length ? arts.slice(0, 60).map(([n]) => filaArt({ n })).join('') : '<div class="empty">No hay ventas sin imprimir.<br>Buscá un artículo para controlarlo.</div>';
+    }
+    lst.innerHTML = solapas + h;
 }
 // Celdas calculadas de un talle (se usan al dibujar y al actualizar en el lugar mientras escribís)
 function celdas(s) {
     const cargando = !_data;
     const p = pend(s), e = _ecom[s], aj = ajuste(s), env = _enviando.has(s);
     const est = typeof e === 'number' && !cargando ? e + p : null;
-    const ecomTxt = e === undefined ? '…' : e === null ? '?' : String(e);
-    const flecha = aj && aj.delta ? `<span class="arrow ${aj.delta > 0 ? 'up' : 'dn'}">→ ${aj.nuevo}</span>` : '';
+    const ecomTxt = env ? '<span class="spinner"></span>' : e === undefined ? '…' : e === null ? `<button data-re="${esc(s)}" title="Ecom no contestó">Reintentar</button>` : String(e);
+    const res = !aj ? '' : aj.faltan ? `<small class="mal">faltan ${aj.faltan} para enviar</small>`
+        : aj.dif ? `<small class="dif">${aj.dif > 0 ? 'hay ' + aj.dif + ' más' : 'hay ' + -aj.dif + ' menos'}</small>` : '<small class="bien">✓ coincide</small>';
     return {
-        cls: (aj && aj.delta ? ' edit' : '') + (aj && aj.faltan ? ' falta' : ''),
-        p: `<td class="p${p ? '' : ' cero'}">${cargando ? '…' : p}</td>`,
-        e: `<td class="e${typeof e === 'number' && e < 0 ? ' neg' : ''}">${env ? '⏳' : ecomTxt}${flecha}</td>`,
-        s: `<td class="s">${aj && aj.faltan ? `<span class="falta-t">⚠ faltan ${aj.faltan}</span>` : aj && aj.delta ? aj.real : (est === null ? '…' : est)}</td>`,
+        cls: !aj ? '' : aj.faltan ? ' falta' : aj.delta ? ' edit' : ' igual',
+        p: `<td class="p${p ? '' : ' cero'}">${cargando ? '…' : p}<small></small></td>`,
+        e: `<td class="e${typeof e === 'number' && e < 0 ? ' neg' : ''}">${ecomTxt}${e === null ? '' : `<small class="${aj && aj.delta ? 'up' : ''}">${aj && aj.delta ? 'pasa a ' + aj.nuevo : ''}</small>`}</td>`,
+        s: `<td class="s">${est === null ? '…' : est}${res || '<small></small>'}</td>`,
         dis: cargando || typeof e !== 'number' || env,
     };
 }
 function filaHTML(s, lbl) {   // lbl: en vez del talle (filtro por talle → muestra el color)
     const c = celdas(s), d = skuData[s];
     return `<tr class="row${_open === s ? ' open' : ''}${c.cls}" data-sku="${esc(s)}">
-        <td class="tal${lbl ? ' tcol' : ''}" data-ventas="1">${lbl || esc(d.talle || '—')}<small>${esc(s)}</small></td>${c.p}${c.e}${c.s}
-        <td><input class="real" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="next" data-sku="${esc(s)}" value="${esc(_real[s] ?? '')}" placeholder="—" ${c.dis ? 'disabled' : ''}></td></tr>`;
+        <td class="tal${lbl ? ' tcol' : ''}"><button data-ventas="1" aria-expanded="${_open === s}" title="Ver las ventas">${lbl ? `${lbl.img}<span>${esc(lbl.txt)}<small>${esc(s)}</small></span>` : `${esc(d.talle || '—')}<small>${esc(s)}</small>`}</button></td>${c.p}${c.e}${c.s}
+        <td><input class="real" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="next" aria-label="Lo que contaste, ${esc(lblSku(s))}" data-sku="${esc(s)}" value="${esc(_real[s] ?? '')}" placeholder="—" ${c.dis ? 'disabled' : ''}></td></tr>`;
 }
 // Actualiza una fila sin redibujar todo (así no se cierra el teclado mientras escribís)
 function pintarFila(s) {
     const tr = document.querySelector(`#det tr.row[data-sku="${CSS.escape(s)}"]`);
-    if (!tr) return;
-    const c = celdas(s);
-    tr.className = 'row' + (_open === s ? ' open' : '') + c.cls;
-    const tds = tr.children;
-    tds[1].outerHTML = c.p; tr.children[2].outerHTML = c.e; tr.children[3].outerHTML = c.s;
-    const inp = tr.querySelector('.real');
-    if (inp) inp.disabled = c.dis;
-    pintarTotales();
+    if (tr) {
+        const c = celdas(s);
+        tr.className = 'row' + (_open === s ? ' open' : '') + c.cls;
+        tr.children[1].outerHTML = c.p; tr.children[2].outerHTML = c.e; tr.children[3].outerHTML = c.s;
+        const inp = tr.querySelector('.real');
+        if (inp) inp.disabled = c.dis;
+        pintarTotales(); pintarProgreso();
+    }
     pintarFoot();
 }
 function pintarTotales() {
@@ -667,25 +955,34 @@ function pintarTotales() {
         tr.children[3].textContent = ok && _data ? ce + cp : '…';
     });
 }
+// "Contaste 3 de 8": los que tienen número puesto o ya se mandaron
+const _contados = new Set();
+function pintarProgreso() {
+    const el = $('prog'); if (!el) return;
+    const ss = [...document.querySelectorAll('#det tr.row')].map(t => t.dataset.sku);
+    const n = ss.filter(s => _contados.has(s) || _enviando.has(s) || (_real[s] !== undefined && _real[s] !== '')).length;
+    el.innerHTML = n ? ` · <b>contaste ${n} de ${ss.length}</b>` : '';
+}
 function renderDetalle() {
     const det = $('det');
     const cargando = !_data;
     const porSku = _data ? _data.porSku : new Map();
     const skus = Object.keys(skuData).filter(s => skuData[s].nombre === _art && !packIndex[s]);
     const colDe = s => skuData[s].color || '—', talDe = s => skuData[s].talle || '—';
-    // Talles del artículo (los chips de talle cuentan lo sin imprimir del color elegido, y viceversa)
+    // Talles del artículo (los botones de talle cuentan lo sin imprimir del color elegido, y viceversa)
     const talles = new Map();
     skus.forEach(s => { const t = talDe(s); if (!talles.has(t)) talles.set(t, 0); if (!_color || colDe(s) === _color) talles.set(t, talles.get(t) + pend(s)); });
     if (_talle && !talles.has(_talle)) _talle = null;
-    const colores = new Map();
-    skus.forEach(s => { const c = colDe(s); if (!colores.has(c)) colores.set(c, 0); if (!_talle || talDe(s) === _talle) colores.set(c, colores.get(c) + pend(s)); });
-    const colOrden = [...colores.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const colores = new Map(), stCol = new Map();
+    skus.forEach(s => { const c = colDe(s); if (!colores.has(c)) colores.set(c, 0); stCol.set(c, (stCol.get(c) || 0) + stk(s)); if (!_talle || talDe(s) === _talle) colores.set(c, colores.get(c) + pend(s)); });
+    const colOrden = [...colores.entries()].sort((a, b) => b[1] - a[1] || stCol.get(b[0]) - stCol.get(a[0]) || a[0].localeCompare(b[0]));
     if (_color && !colores.has(_color)) _color = null;
     const totalArt = skus.reduce((a, s) => a + pend(s), 0);
     const totColores = [...colores.values()].reduce((a, b) => a + b, 0);
     // Sin filtro = solo talles con ventas sin imprimir · con color y/o talle = TODOS los que coinciden (para recontar)
+    const neg = !!_negBase && !_color && !_talle;
     const filtro = !!(_color || _talle);
-    const visibles = skus.filter(s => filtro ? ((!_color || colDe(s) === _color) && (!_talle || talDe(s) === _talle)) : (!cargando && pend(s) > 0));
+    const visibles = skus.filter(s => neg ? _negBase.has(s) : filtro ? ((!_color || colDe(s) === _color) && (!_talle || talDe(s) === _talle)) : (!cargando && pend(s) > 0));
     let filas = '', totP = 0, nV = 0;
     const filaVentas = s => {
         if (_open !== s) return '';
@@ -697,48 +994,52 @@ function renderDetalle() {
         const vs = colOrden.map(([c]) => visibles.filter(s => colDe(s) === c)).flat();
         vs.forEach(s => {
             const ci = imgColor(skus, colDe(s));
-            filas += filaHTML(s, `${ci ? `<img src="${esc(ci)}" referrerpolicy="no-referrer" alt="">` : ''}${esc(colDe(s))}`) + filaVentas(s);
+            filas += filaHTML(s, { img: ci ? fotoImg(ci) : '', txt: colDe(s) }) + filaVentas(s);
             totP += pend(s);
         });
         nV = vs.length;
-        if (nV) filas += `<tr class="trow" data-skus="${esc(vs.join(','))}"><td>Total T.${esc(_talle)}</td><td>…</td><td>…</td><td class="s">…</td><td></td></tr>`;
+        if (nV) filas += `<tr class="trow" data-skus="${esc(vs.join(','))}"><td>Total talle ${esc(_talle)}</td><td>…</td><td>…</td><td class="s">…</td><td></td></tr>`;
     } else colOrden.forEach(([color]) => {
         const vs = visibles.filter(s => colDe(s) === color).sort((a, b) => talleOrder(skuData[a].talle) - talleOrder(skuData[b].talle));
         if (!vs.length) return;
         const ci = imgColor(skus, color);
-        filas += `<tr class="crow"><td colspan="5">${ci ? `<img src="${esc(ci)}" referrerpolicy="no-referrer" alt="">` : ''}${esc(color)}</td></tr>`;
+        filas += `<tr class="crow"><td colspan="5">${ci ? fotoImg(ci) : ''}${esc(color)}</td></tr>`;
         vs.forEach(s => { filas += filaHTML(s) + filaVentas(s); totP += pend(s); });
         nV += vs.length;
-        filas += `<tr class="trow" data-skus="${esc(vs.join(','))}"><td>Total ${esc(color)}</td><td>…</td><td>…</td><td class="s">…</td><td></td></tr>`;
+        if (vs.length > 1) filas += `<tr class="trow" data-skus="${esc(vs.join(','))}"><td>Total ${esc(color)}</td><td>…</td><td>…</td><td class="s">…</td><td></td></tr>`;
     });
     const conVentas = colOrden.filter(([c, u]) => u > 0 || c === _color);
     const sinVentas = colOrden.filter(([c, u]) => !(u > 0 || c === _color));
     const chip = ([c, u]) => {
         const ci = imgColor(skus, c);
-        return `<button class="chip${ci ? '' : ' sinimg'}${u || cargando ? '' : ' cero'}${_color === c ? ' on' : ''}" data-c="${esc(c)}">${ci ? `<img src="${esc(ci)}" referrerpolicy="no-referrer" alt="">` : ''}${esc(c)}<b>${cargando ? '…' : u}</b></button>`;
+        return `<button class="col${u || cargando ? '' : ' cero'}${_color === c ? ' on' : ''}" aria-pressed="${_color === c}" data-c="${esc(c)}">${ci ? `<img src="${esc(ci)}" referrerpolicy="no-referrer" alt="">` : '<i class="cph"></i>'}${u && !cargando ? `<b>${u}</b>` : ''}<span>${esc(c)}</span></button>`;
     };
     const talOrden = [...talles.entries()].sort((a, b) => talleOrder(a[0]) - talleOrder(b[0]));
-    const tchip = ([t, u]) => `<button class="chip tchip${u || cargando ? '' : ' cero'}${_talle === t ? ' on' : ''}" data-t="${esc(t)}">${esc(t)}${u && !cargando ? `<b>${u}</b>` : ''}</button>`;
-    const filtroTxt = [_color, _talle ? 'T.' + _talle : ''].filter(Boolean).map(esc).join(' ');
-    const a = artInfo(_art);
+    const tchip = ([t, u]) => `<button class="tchip${u || cargando ? '' : ' cero'}${_talle === t ? ' on' : ''}" aria-pressed="${_talle === t}" data-t="${esc(t)}">${esc(t)}${u && !cargando ? `<b>${u}</b>` : ''}</button>`;
+    const filtroTxt = [_color, _talle ? 'talle ' + _talle : ''].filter(Boolean).map(esc).join(', ');
+    const a = artInfo(_art), y = (det.querySelector('.cols') || {}).scrollLeft || 0, mismo = det.dataset.art === _art;
+    det.dataset.art = _art;
     det.innerHTML = `
-        <div class="dhead">
-            <button class="back" id="back">←</button>
-            ${a && a.img ? `<img src="${esc(a.img)}" referrerpolicy="no-referrer" alt="">` : ''}
-            <div><div class="dnom">${esc(_art)}</div>
-            <div class="dtot">${cargando ? '<span class="spinner"></span> Buscando ventas sin imprimir…' : `${filtro ? filtroTxt + ': ' + totP + ' sin imprimir · ' : ''}${totalArt} sin imprimir en total`}</div></div>
+        <div class="dhead cabeza">
+            <button class="hbtn" id="back" aria-label="Volver a la lista">${ICO.atras}</button>
+            ${a && a.img ? fotoImg(a.img) : ''}
+            <div class="dtx"><div class="dnom">${esc(_art)}</div>
+            <div class="dtot">${cargando ? '<span class="spinner"></span> Buscando ventas…' : filtro ? `${filtroTxt}: <b>${totP}</b> de ${totalArt} sin imprimir` : `<b>${totalArt}</b> sin imprimir`}<span id="prog"></span></div></div>
+            <button class="hbtn ref" data-ref aria-label="Actualizar">${$('btnRefresh').innerHTML}</button>
         </div>
-        <div class="chips">
-            <button class="chip sinimg${_color ? '' : ' on'}" data-c="">Todos<b>${cargando ? '…' : totColores}</b></button>
+        <div class="cols${_verSin ? ' todos' : ''}">
+            <button class="col${_color ? '' : ' on'}" aria-pressed="${!_color}" data-c=""><i class="cph">${cargando ? '…' : totColores}</i><span>Todos</span></button>
             ${conVentas.map(chip).join('')}
             ${_verSin ? sinVentas.map(chip).join('') : ''}
-            ${sinVentas.length ? `<button class="chip mas" data-mas="1">${_verSin ? '− ocultar sin ventas' : `+ ${sinVentas.length} ${cargando ? 'colores' : 'sin ventas'}`}</button>` : ''}
+            ${sinVentas.length ? `<button class="col mas" data-mas="1"><i class="cph">${_verSin ? '−' : '+' + sinVentas.length}</i><span>${_verSin ? 'Ver menos' : cargando ? 'Colores' : 'Sin ventas'}</span></button>` : ''}
         </div>
-        ${talOrden.length > 1 ? `<div class="chips talles"><span class="lbl">Talle</span>${talOrden.map(tchip).join('')}</div>` : ''}
-        ${nV ? `<table class="t"><thead><tr><th>${_talle && !_color ? 'Color' : 'Talle'}</th><th>Sin imp.</th><th>Ecom</th><th>Estante</th><th>Real</th></tr></thead><tbody>${filas}</tbody></table>
-        <div class="legend"><b>Estante</b> = Ecom + sin imprimir (lo que tendría que haber). En <b>Real</b> poné lo que contaste: Ecom pasa a <i>real − sin imprimir</i> (si contaste menos que lo vendido, queda en 0 y te marca cuántas faltan). Se manda como <b>Ajuste manual</b>. Tocá el talle para ver sus ventas.</div>`
+        ${talOrden.length > 1 || neg ? `<div class="talles"><span class="lbl">Talle</span>${talOrden.map(tchip).join('')}${neg ? `<button class="tchip neg" data-noneg="1" title="Ver todo">Solo en negativo ✕</button>` : ''}</div>` : ''}
+        ${nV ? `<div class="caja"><table class="t"><thead><tr><th>${_talle && !_color ? 'Color' : 'Talle'}</th><th>Sin imp.</th><th>Ecom</th><th>Estante</th><th>Contaste</th></tr></thead><tbody>${filas}</tbody></table></div>
+        <div class="legend"><b>Estante</b> es lo que tendría que haber: Ecom más lo sin imprimir. En <b>Contaste</b> poné lo que hay de verdad y Ecom se corrige solo. Antes de mandar, lo revisás. Tocá un talle para ver sus ventas.</div>`
         : `<div class="empty">${_color && _talle ? 'Ese color no viene en ese talle.' : _color ? 'Este color no tiene talles en el catálogo.' : cargando ? '<span class="spinner"></span> Buscando ventas sin imprimir…<br>Ya podés elegir un color o un talle.' : 'Este artículo no tiene ventas sin imprimir.<br>Elegí un color o un talle para controlar su stock.'}</div>`}`;
-    pintarTotales();
+    if (mismo && y) det.querySelector('.cols').scrollLeft = y;
+    else if (_color && !esPC()) { const on = det.querySelector('.col.on'); if (on) det.querySelector('.cols').scrollLeft = on.offsetLeft - 100; }
+    pintarTotales(); pintarProgreso();
     cargarEcom(visibles);
 }
 function htmlVenta(v) {
@@ -747,7 +1048,7 @@ function htmlVenta(v) {
     if (v.otroDia) { const d = v.fechaLimite ? new Date(v.fechaLimite) : null; lim = `<span class="tag otro">📅 Para el ${d && !isNaN(d) ? fmtDiaMes.format(d).replace(/\./g, '') : 'próximo día'}</span>`; }
     const pack = v.pack ? `<span class="tag pack">📦 pack ${esc(v.pack)}</span>` : '';
     if (v.adel) lim = `<span class="tag adel" title="Ya se preparó antes (adelantada, con su etiquetita): no se cuenta como sin imprimir">⏳ Adelantada #${esc(v.adel.n)} · ya preparada (no cuenta)</span>`;
-    return `<a class="venta${_vistas.has(v.vid) ? ' vista' : ''}${v.adel ? ' adel' : ''}" href="${ML_VENTA_URL(v.vid)}" target="_blank" rel="noopener" data-vid="${esc(v.vid)}">
+    return `<a class="venta${_vistas.has(v.vid) ? ' vista' : ''}" href="${ML_VENTA_URL(v.vid)}" target="_blank" rel="noopener" data-vid="${esc(v.vid)}">
         <div class="v1"><b>#${esc(v.vid)}</b><span class="tag uds">${v.u} ud</span>${v.cambio ? '<span class="tag cambio">🔁 Cambio · lleva</span>' : ''}<span class="tag ${v.cuenta === 'Mikra' ? 'mikra' : 'chaya'}">${v.cuenta}</span>${tipo}${lim}${pack}</div>
         <div class="v2">${esc(v.nick)}${v.fecha ? ' · ' + fmtFecha(v.fecha) : ''}</div></a>`;
 }
@@ -756,101 +1057,147 @@ function pintarFoot() {
     $('foot').classList.toggle('show', aj.length > 0);
     if (!aj.length) return;
     const otros = aj.filter(a => skuData[a.sku] && skuData[a.sku].nombre !== _art).length;
-    $('ftxt').innerHTML = `${aj.length} ajuste${aj.length > 1 ? 's' : ''} listo${aj.length > 1 ? 's' : ''}<small>${otros ? otros + ' de otro artículo · ' : ''}van como Ajuste manual</small>`;
-    $('fSend').textContent = '✅ Enviar ' + aj.length;
+    $('ftxt').innerHTML = `${plural(aj.length, 'ajuste listo', 'ajustes listos')}<small>${otros && _art ? (otros === aj.length ? 'de otro artículo' : otros + ' de otro artículo') : 'Todavía no se mandó nada'}</small>`;
 }
-function toast(txt, cls) {
+function toast(txt, cls, boton) {
     const t = document.createElement('div');
-    t.className = 'toast' + (cls ? ' ' + cls : ''); t.textContent = txt;
-    $('toasts').appendChild(t);
-    const api = {
-        set(x, c) { t.textContent = x; t.className = 'toast' + (c ? ' ' + c : ''); setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 350); }, c === 'err' ? 6000 : 3000); },
-    };
-    if (cls) api.set(txt, cls);
-    return api;
+    const poner = (x, c) => { t.textContent = x; t.className = 'toast' + (c ? ' ' + c : ''); };
+    poner(txt, cls);
+    const caja = $('toasts'), hoja = document.querySelector('dialog[open]');
+    if (caja.parentElement !== (hoja || document.body)) (hoja || document.body).appendChild(caja);   // si no, la hoja abierta lo tapa
+    caja.appendChild(t); while (caja.children.length > 3) caja.firstChild.remove();
+    const irse = ms => setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 350); }, ms);
+    if (boton) { const b = document.createElement('button'); b.textContent = boton.txt; b.onclick = () => { t.remove(); boton.fn(); }; t.appendChild(b); irse(8000); }
+    return { set(x, c) { poner(x, c); irse(c === 'err' ? 7000 : 3000); } };
+}
+
+// ── Revisar antes de enviar ──
+function pintarRevisar() {
+    const d = $('dlRev'), caja = $('toasts'), lista = ajustesListos();
+    if (!lista.length) { if (d.open) d.close(); return; }
+    const porA = new Map();
+    lista.forEach(a => { const n = (skuData[a.sku] || {}).nombre || 'SKU'; if (!porA.has(n)) porA.set(n, []); porA.get(n).push(a); });
+    d.innerHTML = `<div class="dl-h"><h2>Revisá antes de mandar<small>Así va a quedar el stock en Ecom</small></h2><button class="eq" data-cerrar aria-label="Cerrar">${ICO.x}</button></div>
+        <div class="dl-b">${[...porA].map(([n, as]) => `<h3>${esc(n)}</h3>` + as.map(a => `<div class="aj">${fotoImg((skuData[a.sku] || {}).img)}
+            <div class="aj-m">${esc(lblSku(a.sku))}<small>Contaste ${a.real}${pend(a.sku) ? `, ${pend(a.sku)} ya ${pend(a.sku) === 1 ? 'vendida' : 'vendidas'}` : ''}</small>${a.faltan ? `<small class="mal">Faltan ${a.faltan} para enviar</small>` : ''}</div>
+            <div class="aj-n"><s>${a.ecom} →</s> ${a.nuevo}<small>${signo(a.delta)}</small></div>
+            <button class="eq" data-quitar="${esc(a.sku)}" aria-label="Sacar ${esc(lblSku(a.sku))}">${ICO.x}</button></div>`).join('')).join('')}</div>
+        <div class="dl-f"><button class="fbtn sec" data-desc>Descartar</button><button class="fbtn" data-enviar>Enviar ${plural(lista.length, 'ajuste', 'ajustes')}</button></div>`;
+    if (d.open) d.appendChild(caja);
+}
+function refrescarReal(s) { pintarFila(s); const i = document.querySelector(`#det .real[data-sku="${CSS.escape(s)}"]`); if (i) i.value = _real[s] ?? ''; }
+function descartar() {
+    const copia = { ..._real };
+    for (const k in _real) delete _real[k];
+    guardarBorrador(); $('dlRev').close(); render();
+    toast(`${plural(Object.keys(copia).length, 'conteo descartado', 'conteos descartados')}`, '', { txt: 'Recuperar', fn: () => { Object.assign(_real, copia); guardarBorrador(); render(); } });
 }
 function enviar() {
     const lista = ajustesListos();
     if (!lista.length) return;
-    lista.forEach(({ sku, delta }) => {
+    _recuperado = null; pintarAvisos();
+    lista.forEach(({ sku, delta, ecom }) => {
         const realOrig = _real[sku];
         delete _real[sku];
         _enviando.add(sku);
-        const inf = skuData[sku] || {};
-        const lbl = [inf.color, inf.talle].filter(Boolean).join(' T:') || sku;
-        const t = toast(`⏳ ${lbl}: ${delta > 0 ? '+' : ''}${delta}…`);
+        const inf = skuData[sku] || {}, lbl = lblSku(sku);
+        const t = toast(`Mandando ${lbl} (${signo(delta)})…`);
+        const devolver = () => { if (_real[sku] === undefined) _real[sku] = realOrig; };
         enCola(async () => {
             try {
                 // el worker hace stock_nuevo = anterior − qty → para sumar n se manda −n
                 const res = (await postStock([{ sku, qty: -delta, motivo: 'Ajuste manual' }]))[0];
                 if (res && !res.error) {
                     const ns = Number(res.stock_nuevo);
-                    if (!isNaN(ns)) { _ecom[sku] = ns; _ecomTs[sku] = Date.now(); } else { delete _ecom[sku]; delete _ecomTs[sku]; }
-                    t.set(`✓ ${lbl}: ${delta > 0 ? '+' : ''}${delta} · Ecom ${isNaN(ns) ? 'ok' : ns}`, 'ok');
+                    if (!isNaN(ns)) { _ecom[sku] = ns; _ecomTs[sku] = Date.now(); if (skuData[sku]) skuData[sku].s = ns; } else { delete _ecom[sku]; delete _ecomTs[sku]; }
+                    _contados.add(sku);
+                    const h = histLeer(); let k = Date.now(); while (h.some(x => x.k === k)) k++;
+                    h.unshift({ k, sku, art: inf.nombre || '', lbl, antes: isNaN(ns) ? ecom : ns - delta, despues: isNaN(ns) ? ecom + delta : ns, delta });
+                    histGuardar(h);
+                    t.set(`Listo: ${lbl} · Ecom ${isNaN(ns) ? 'actualizado' : 'quedó en ' + ns}`, 'ok');
                     try { navigator.vibrate && navigator.vibrate(25); } catch (e) {}
                 } else {
-                    t.set(`✗ ${lbl}: ${(res && res.error) || 'no se pudo'}`, 'err');
+                    devolver();   // Ecom lo rechazó: el conteo queda para reenviar
+                    t.set(`${lbl}: ${(res && res.error) || 'Ecom no lo tomó'}. Tu conteo quedó guardado.`, 'err');
                     try { navigator.vibrate && navigator.vibrate([60, 60, 60]); } catch (e) {}
                 }
             } catch (e) {
-                if (/clave/i.test(e.message)) { if (_real[sku] === undefined) _real[sku] = realOrig; t.set(`🔒 ${lbl}: ${e.message} (quedó para reenviar)`, 'err'); }
-                else t.set(`✗ ${lbl}: error de conexión`, 'err');
+                if (/clave/i.test(e.message)) { devolver(); t.set(`${lbl}: ${e.message}. Tu conteo quedó guardado.`, 'err'); }
+                else { delete _ecomTs[sku]; t.set(`${lbl}: se cortó la conexión y puede haberse mandado igual. Mirá Ecom antes de repetirlo.`, 'err'); }
             } finally {
-                _enviando.delete(sku);
-                if (!document.querySelector(`#det tr.row[data-sku="${CSS.escape(sku)}"]`)) pintarFoot();
-                else { pintarFila(sku); const inp = document.querySelector(`#det .real[data-sku="${CSS.escape(sku)}"]`); if (inp) inp.value = _real[sku] ?? ''; }
+                _enviando.delete(sku); guardarBorrador(); refrescarReal(sku);
+                if (_ecomTs[sku] === undefined) cargarEcom([sku]);
             }
         });
     });
-    // las filas quedan en ⏳ hasta que confirma Ecom
-    lista.forEach(({ sku }) => { pintarFila(sku); const inp = document.querySelector(`#det .real[data-sku="${CSS.escape(sku)}"]`); if (inp) inp.value = ''; });
-    pintarFoot();
+    // las filas quedan girando hasta que confirma Ecom
+    lista.forEach(({ sku }) => refrescarReal(sku));
 }
 
 // ── Navegación (el botón Atrás del celular vuelve a la lista) ──
-function abrirArt(n) {
-    _art = n; _color = null; _talle = null; _open = null; _verSin = false;
-    history.pushState({ art: n }, '');
-    render(); window.scrollTo(0, 0);
+function abrirArt(n, c, t, neg) {
+    const ya = history.state && history.state.art;
+    _art = n; _color = c || null; _talle = t || null; _open = null; _verSin = false;
+    _negBase = neg ? new Set(Object.keys(skuData).filter(s => skuData[s].nombre === n && !packIndex[s] && (typeof _ecom[s] === 'number' ? _ecom[s] : skuData[s].s) < 0)) : null;
+    history[ya ? 'replaceState' : 'pushState']({ art: n }, '');
+    const y = $('lst').scrollTop;
+    render(); $('lst').scrollTop = y; window.scrollTo(0, 0);
     actualizar(false);
 }
+let _scrollLista = 0;
 function volver() { if (history.state && history.state.art) history.back(); else { _art = null; _open = null; render(); } }
-window.addEventListener('popstate', () => { _art = null; _open = null; render(); });
+window.addEventListener('popstate', () => { _art = null; _open = null; render(); if (!esPC()) window.scrollTo(0, _scrollLista); });
 
 // ── Eventos ──
 let _qT = null;
+const refrescar = () => { for (const k in _ecomTs) delete _ecomTs[k]; if (!catalogoOk) iniciar(); else actualizar(true); };
 $('q').addEventListener('input', e => { _query = e.target.value; _verDesc = false; clearTimeout(_qT); _qT = setTimeout(renderLista, 90); });
 $('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(_qT); renderLista(); const a = document.querySelector('#lst .art'); if (a) { $('q').blur(); a.click(); } } });
-$('status').addEventListener('click', e => { if (e.target.id === 'verDesc') { _verDesc = !_verDesc; _art = null; render(); } });
-$('btnRefresh').addEventListener('click', () => {
-    for (const k in _ecomTs) delete _ecomTs[k];
-    if (!catalogoOk) { iniciar(); return; }
-    actualizar(true);
+$('avisos').addEventListener('click', e => {
+    const b = e.target.closest('[data-av]'); if (!b) return;
+    const q = b.dataset.av;
+    if (q === 're') refrescar();
+    if (q === 'desc') { _verDesc = !_verDesc; render(); }
+    if (q === 'okb') { _recuperado = null; pintarAvisos(); }
+    if (q === 'borr') { _recuperado = null; descartar(); }
 });
-$('fSend').addEventListener('click', enviar);
-$('fDesc').addEventListener('click', () => { for (const k in _real) delete _real[k]; render(); });
+$('btnRefresh').addEventListener('click', refrescar);
+$('btnTema').addEventListener('click', () => { const o = document.documentElement.classList.toggle('osc'); try { localStorage.setItem('ctrlstock_tema', o ? 'osc' : 'bla'); } catch (e) {} });
+$('btnHist').addEventListener('click', () => { pintarHist(); $('dlHist').showModal(); });
+$('fRev').addEventListener('click', () => { pintarRevisar(); if (!$('dlRev').open) $('dlRev').showModal(); });
+['dlRev', 'dlHist'].forEach(id => $(id).addEventListener('close', () => document.body.appendChild($('toasts'))));
+['dlRev', 'dlHist'].forEach(id => $(id).addEventListener('click', e => {
+    if (e.target === $(id) || e.target.closest('[data-cerrar]')) { $(id).close(); return; }
+    const q = e.target.closest('[data-quitar]'); if (q) { const s = q.dataset.quitar; delete _real[s]; guardarBorrador(); refrescarReal(s); pintarRevisar(); return; }
+    if (e.target.closest('[data-desc]')) { descartar(); return; }
+    if (e.target.closest('[data-enviar]')) { $(id).close(); enviar(); return; }
+    const d = e.target.closest('[data-k]'); if (d) deshacer(Number(d.dataset.k));
+}));
 $('lst').addEventListener('click', e => {
-    const a = e.target.closest('.art'); if (a) abrirArt(a.dataset.n);
+    const s = e.target.closest('[data-s]'); if (s) { _solapa = s.dataset.s; renderLista(); return; }
+    const a = e.target.closest('.art'); if (a) { _scrollLista = window.scrollY; abrirArt(a.dataset.n, a.dataset.c, a.dataset.t, a.dataset.neg); }
 });
 $('det').addEventListener('click', e => {
     if (e.target.closest('.real')) return;
     if (e.target.closest('#back')) { volver(); return; }
-    const chip = e.target.closest('.chip');
-    if (chip) {
-        if (chip.dataset.mas) { _verSin = !_verSin; render(); return; }
-        if (chip.dataset.t !== undefined) { _talle = _talle === chip.dataset.t ? null : chip.dataset.t; _open = null; render(); return; }
-        _color = chip.dataset.c || null; _open = null; render(); return;
-    }
+    if (e.target.closest('[data-ref]')) { refrescar(); return; }
+    const re = e.target.closest('[data-re]');
+    if (re) { const s = re.dataset.re; delete _ecom[s]; delete _ecomTs[s]; pintarFila(s); cargarEcom([s]); return; }
+    if (e.target.closest('[data-noneg]')) { _negBase = null; render(); return; }
+    const t = e.target.closest('.tchip'); if (t) { _talle = _talle === t.dataset.t ? null : t.dataset.t; _open = null; render(); return; }
+    const c = e.target.closest('.col');
+    if (c) { if (c.dataset.mas) _verSin = !_verSin; else { _color = c.dataset.c || null; _open = null; if (!_color) _negBase = null; } render(); return; }
     const v = e.target.closest('.venta');
     if (v) { _vistas.add(v.dataset.vid); v.classList.add('vista'); return; }
-    const tal = e.target.closest('td[data-ventas]');
-    if (tal) { const s = tal.parentElement.dataset.sku; _open = _open === s ? null : s; render(); }
+    const tal = e.target.closest('[data-ventas]');
+    if (tal) { const s = tal.closest('tr').dataset.sku; _open = _open === s ? null : s; render(); }
 });
 $('det').addEventListener('input', e => {
     const inp = e.target.closest('.real'); if (!inp) return;
     const v = inp.value.replace(/\D/g, '');
     if (v !== inp.value) inp.value = v;
     if (v === '') delete _real[inp.dataset.sku]; else _real[inp.dataset.sku] = v;
+    guardarBorrador();
     pintarFila(inp.dataset.sku);
 });
 $('det').addEventListener('keydown', e => {
@@ -860,9 +1207,9 @@ $('det').addEventListener('keydown', e => {
     const sig = todos[todos.indexOf(inp) + 1];
     if (sig) { sig.focus(); sig.select(); } else inp.blur();
 });
+matchMedia('(min-width: 1000px)').addEventListener('change', () => render());
 // Al volver a la app después de un rato, refresca (sin quedarse consultando todo el tiempo)
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && catalogoOk && Date.now() - _ts > SI_TTL) actualizar(false); });
-window.addEventListener('beforeunload', e => { if (ajustesListos().length) { e.preventDefault(); e.returnValue = ''; } });
 
 async function iniciar() {
     catalogoErr = '';
@@ -871,13 +1218,15 @@ async function iniciar() {
     try {
         await cargarCatalogo();
     } catch (e) {
-        setStatus('<span class="err">⚠ ' + esc(e.message) + '</span>');
+        setStatus('<span class="err">' + esc(e.message) + '</span>');
         render();
         return;
     }
+    leerBorrador();
     render();
     actualizar(false);
 }
+if (history.state && history.state.art) history.replaceState(null, '');
 iniciar();
 
 if ('serviceWorker' in navigator && location.hostname.endsWith('github.io')) {
